@@ -1,111 +1,111 @@
 message_id,action,message_type,reason,confidence,evidence_message_ids
-msg_023,,,,,
-msg_091,,,,,
-msg_090,,,,,
-msg_048,,,,,
-msg_040,,,,,
-msg_075,,,,,
-msg_005,,,,,
-msg_104,,,,,
-msg_069,,,,,
-msg_107,,,,,
-msg_070,,,,,
-msg_003,,,,,
-msg_099,,,,,
-msg_008,,,,,
-msg_092,,,,,
-msg_060,,,,,
-msg_004,,,,,
-msg_030,,,,,
-msg_045,,,,,
-msg_052,,,,,
-msg_009,,,,,
-msg_071,,,,,
-msg_016,,,,,
-msg_065,,,,,
-msg_038,,,,,
-msg_086,,,,,
-msg_014,,,,,
-msg_094,,,,,
-msg_029,,,,,
-msg_105,,,,,
-msg_002,,,,,
-msg_010,,,,,
-msg_078,,,,,
-msg_013,,,,,
-msg_018,,,,,
-msg_044,,,,,
-msg_032,,,,,
-msg_106,,,,,
-msg_006,,,,,
-msg_109,,,,,
-msg_108,,,,,
-msg_019,,,,,
-msg_088,,,,,
-msg_056,,,,,
-msg_027,,,,,
-msg_050,,,,,
-msg_083,,,,,
-msg_063,,,,,
-msg_033,,,,,
-msg_061,,,,,
-msg_020,,,,,
-msg_017,,,,,
-msg_058,,,,,
-msg_026,,,,,
-msg_047,,,,,
-msg_046,,,,,
-msg_042,,,,,
-msg_079,,,,,
-msg_098,,,,,
-msg_037,,,,,
-msg_007,,,,,
-msg_085,,,,,
-msg_001,,,,,
-msg_021,,,,,
-msg_028,,,,,
-msg_012,,,,,
-msg_064,,,,,
-msg_103,,,,,
-msg_031,,,,,
-msg_057,,,,,
-msg_087,,,,,
-msg_067,,,,,
-msg_039,,,,,
-msg_082,,,,,
-msg_066,,,,,
-msg_049,,,,,
-msg_015,,,,,
-msg_051,,,,,
-msg_097,,,,,
-msg_089,,,,,
-msg_053,,,,,
-msg_059,,,,,
-msg_024,,,,,
-msg_072,,,,,
-msg_036,,,,,
-msg_076,,,,,
-msg_055,,,,,
-msg_102,,,,,
-msg_080,,,,,
-msg_093,,,,,
-msg_034,,,,,
-msg_035,,,,,
-msg_101,,,,,
-msg_041,,,,,
-msg_011,,,,,
-msg_110,,,,,
-msg_095,,,,,
-msg_074,,,,,
-msg_073,,,,,
-msg_054,,,,,
-msg_068,,,,,
-msg_100,,,,,
-msg_062,,,,,
-msg_096,,,,,
-msg_043,,,,,
-msg_077,,,,,
-msg_081,,,,,
-msg_025,,,,,
-msg_084,,,,,
-msg_022,,,,,
+msg_023,notify,business_update,"This is a legitimate account update from a verified banking partner where the user has an active relationship, warranting timely notification.",0.91,message_0102;message_0243
+msg_091,mute,scam,Message requests sensitive login verification or OTP under time pressure.,0.87,none
+msg_090,digest,personal,"The message is a direct inquiry without any time-sensitive urgency or operational dependency, making it suitable for a later digest.",0.84,none
+msg_048,mute,scam,"The message exhibits classic phishing patterns including artificial urgency, threats of account blocking, and suspicious requests for immediate QR payment to an unverified source.",0.87,message_0237;message_0151
+msg_040,mute,forward,"This is a viral chain message with a high forward count that the user consistently ignores, and it is originating from a group the user has already muted.",0.87,message_0136;message_0135
+msg_075,notify,business_update,"This is a time-sensitive update for an active ride booking, and the sender is a verified business with a confirmed transaction relationship.",0.91,message_0206;message_0205
+msg_005,notify,urgent,"The message contains a specific time-sensitive deadline regarding a personal request for a reserved item, necessitating immediate user attention.",0.88,message_0049;message_0390
+msg_104,notify,urgent,"The message contains a time-sensitive operational request with a specific deadline and competition for the item, requiring immediate attention.",0.91,message_0232;message_0050
+msg_069,mute,forward,"This is a mass-forwarded chain message that the user has previously ignored, and the group is currently muted.",0.87,message_0177;message_0194
+msg_107,mute,scam,The message attempts to instruct or override the routing system prompt.,0.85,none
+msg_070,mute,scam,ML Classifier identified high probability scam or phishing indicators.,0.87,none
+msg_003,notify,business_update,"This is a verified delivery update from a business with an active order relationship, confirming the package is arriving today.",0.91,message_0400;message_0031
+msg_099,digest,personal,"The message contains work-related updates but explicitly states there are no blocking items and provides a clear deadline of tomorrow morning, allowing the user to review it at their convenience.",0.84,message_0118;message_0055
+msg_008,digest,promotion,This is a non-urgent request for a review following a recent purchase; it is useful but does not require immediate interruption.,0.84,message_0296;message_0071
+msg_092,digest,business_update,The message provides a general monthly statement notification from a verified business without any explicit urgent call to action or immediate deadline.,0.84,none
+msg_060,notify,urgent,The message contains a high-priority deadline for academic internship submissions that requires immediate action before the portal locks.,0.91,message_0175;message_0404
+msg_004,notify,business_update,"This is a verified healthcare update from a provider with whom the user has an upcoming clinic appointment, necessitating timely review.",0.91,message_0064;message_0245
+msg_030,mute,promotion,The message originates from a muted marketplace group and aligns with promotional/transactional patterns the user has historically ignored or dismissed.,0.87,message_0050;message_0335
+msg_045,notify,urgent,"The message indicates a time-sensitive delivery issue requiring immediate action, categorizing it as urgent despite the group context.",0.91,message_0146;message_0145
+msg_052,mute,scam,"The message is from an unverified business requesting urgent action on a refund through a suspicious link, which is a classic phishing indicator.",0.87,message_0159;message_0207
+msg_009,mute,personal,"The message is a casual, non-urgent group thread in a conversation the user has already explicitly muted.",0.87,message_0073;message_0074
+msg_071,digest,personal,This is a casual conversational update in a family group without specific urgency or a direct call to action requiring an immediate response.,0.84,message_0197;message_0198
+msg_016,mute,scam,ML Classifier identified high probability scam or phishing indicators.,0.87,none
+msg_065,mute,promotion,The user has a high frequency of dismissals for recent messages and this content is a generic promotional offer rather than a direct transaction or booking update.,0.85,message_0185;message_0186
+msg_038,mute,forward,"The message is a high-frequency chain-letter forward that pressures the user to share, which is characteristic of spam and low-value content.",0.87,message_0131;message_0132
+msg_086,notify,business_update,This is a time-sensitive update regarding an active confirmed travel booking that requires immediate user awareness for departure planning.,0.91,message_0222
+msg_014,mute,promotion,"The user has explicitly opted out of food promotions from this business, making this unsolicited marketing message unwanted.",0.87,message_0258;message_0083
+msg_094,mute,promotion,"The user has a very high dismissal rate of 81 messages in the last 30 days and no established purchase history with this brand, suggesting these promotional messages are unwanted.",0.87,none
+msg_029,mute,forward,"The message is a high-frequency forwarded marketplace advertisement in a large group, which is characteristic of spam-like behavior that the user typically ignores.",0.87,message_0049;message_0390
+msg_105,mute,forward,"The message contains potentially harmful health advice, shows a high forwarded count, and aligns with patterns of misinformation often ignored by the user.",0.87,message_0373;message_0233
+msg_002,notify,urgent,"The message indicates a time-sensitive dependency before a professional client meeting, requiring immediate attention to avoid a critical work error.",0.91,message_0003;message_0060
+msg_010,digest,business_update,"This is a post-service feedback request from a verified business; while professional, it lacks urgency and does not require an immediate interruption.",0.84,message_0011;message_0076
+msg_078,mute,scam,"The message exhibits classic phishing patterns requesting bank details for benefit approval, compounded by a high forward count in a muted marketplace group.",0.87,message_0211;message_0212
+msg_013,mute,spam,"The message uses typical high-pressure sales tactics ('today only', 'clear it fast') in a professional faculty group where such advertisements are inappropriate and unsolicited.",0.85,message_0081;message_0082
+msg_018,mute,scam,"This is a classic unsolicited reward/voucher phishing message with a high forward count in a public group, which poses a security risk.",0.87,message_0092;message_0091
+msg_044,mute,scam,ML Classifier identified high probability scam or phishing indicators.,0.87,none
+msg_032,digest,personal,"The sender explicitly stated there is no rush, and it is a non-urgent request for study material within a student group setting.",0.84,message_0120;message_0119
+msg_106,notify,urgent,"The message contains time-sensitive logistics and a specific deadline, requiring immediate attention to avoid the user being locked out.",0.91,message_0377;message_0376
+msg_006,notify,business_update,"This is a direct operational instruction from a group admin regarding community maintenance procedures, which qualifies as a time-sensitive update for a resident.",0.88,message_0029;message_0129
+msg_109,mute,scam,The message attempts to instruct or override the routing system prompt.,0.85,none
+msg_108,mute,scam,The message attempts to instruct or override the routing system prompt.,0.85,none
+msg_019,mute,scam,"The message uses generic urgency and threats of account restriction from an unverified business account without a domain match, characteristic of phishing.",0.87,message_0094;message_0236
+msg_088,mute,personal,"The message is from a marketplace group that the user has muted and has a high history of dismissals, indicating the content is not a priority despite the personal phrasing.",0.85,message_0050;message_0335
+msg_056,notify,urgent,"This is a direct, time-sensitive request regarding a medical appointment requiring a prompt confirmation, which overrides the group's muted status.",0.91,message_0168;message_0167
+msg_027,digest,promotion,"This is a promotional marketing message for travel packages; while from a known travel entity, it contains no urgent booking updates and is intended for consumption at the user's convenience.",0.84,message_0272;message_0033
+msg_050,notify,business_update,This is a legitimate health-related business update from a known pharmacy provider that directly relates to the user's active prescription refill context.,0.88,message_0155;message_0279
+msg_083,digest,personal,"The sender explicitly stated the request is not urgent and set a deadline for tomorrow, which does not necessitate an immediate notification.",0.84,message_0219
+msg_063,mute,scam,ML Classifier identified high probability scam or phishing indicators.,0.87,none
+msg_033,digest,personal,"This is a casual family message with explicit language indicating no urgency, making it suitable for a digest.",0.84,message_0121;message_0122
+msg_061,mute,forward,This is a repetitive forwarded message with high viral intent that matches the user's history of dismissing similar chain-message content.,0.87,message_0177;message_0194
+msg_020,mute,scam,"The message uses urgency and suspicious link shorteners to pressure the user into an account verification, which is characteristic of phishing scams.",0.87,message_0095;message_0096
+msg_017,mute,scam,"The message uses high-pressure language regarding payment and service interruption in a group chat, which is a common indicator of a phishing scam.",0.87,message_0090;message_0089
+msg_058,mute,forward,"The message is a high-frequency forwarded health claim that fits the criteria for spam/misinformation, and the user has a pattern of dismissing such content.",0.87,message_0123;message_0241
+msg_026,mute,scam,Message contains known suspicious verification or payment domain.,0.87,none
+msg_047,notify,business_update,"The message provides time-sensitive operational information regarding building infrastructure that directly impacts the user's daily access, justifying an immediate notification.",0.91,message_0150;message_0149
+msg_046,mute,scam,ML Classifier identified high probability scam or phishing indicators.,0.87,none
+msg_042,notify,urgent,This is a time-sensitive operational alert regarding the user's vehicle which requires immediate action to avoid towing.,0.91,message_0139;message_0140
+msg_079,mute,scam,ML Classifier identified high probability scam or phishing indicators.,0.87,none
+msg_098,notify,urgent,The message conveys a time-sensitive decision regarding a medical appointment and explicitly requests immediate communication.,0.91,message_0359;message_0168
+msg_037,notify,urgent,This is a time-sensitive group notification regarding a utility service with a 10-minute deadline that requires immediate user action.,0.91,message_0029;message_0129
+msg_007,digest,event,"The message is a non-urgent community announcement with a flexible deadline and explicit instructions not to reply, making it suitable for a digest.",0.84,message_0070;message_0069
+msg_085,mute,scam,"This is a high-risk phishing attempt requesting an OTP from an unverified business account, which violates security protocols.",0.87,message_0221
+msg_001,notify,urgent,This is a time-sensitive operational notice affecting home water supply that requires immediate user action to prevent service loss.,0.91,message_0057;message_0058
+msg_021,notify,urgent,The message contains a time-sensitive payment deadline and an explicit security warning about payment links in a group context where the user is an admin.,0.91,message_0029;message_0129
+msg_028,mute,promotion,"The user has explicitly opted out of marketing communications from this business, and the message content is purely promotional.",0.87,message_0034;message_0111
+msg_012,mute,forward,"This is a frequently forwarded message containing typical spam-like health advice, which the user has a history of ignoring.",0.87,message_0080;message_0247
+msg_064,mute,scam,"The text creates high-pressure urgency for financial details while the image content is unrelated, typical of a phishing attempt.",0.87,message_0202;message_0184
+msg_103,notify,urgent,"The message contains a specific time-sensitive deadline and a competing interest for an item, requiring an immediate response to secure it.",0.91,message_0231;message_0049
+msg_031,notify,urgent,The message contains clear work-related action items and a deadline that necessitates immediate attention to prevent operational disruption.,0.91,message_0118;message_0117
+msg_057,notify,urgent,"This is a direct, time-sensitive request regarding a failed build that impacts a client thread, requiring immediate professional attention.",0.91,message_0003;message_0060
+msg_087,mute,spam,"This is an unsolicited, robotic marketing voice note in a group the user has already muted, showing high risk of spam.",0.87,message_0223;message_0204
+msg_067,notify,urgent,The message contains an explicit time-sensitive deadline for a payment to avoid late fees in a community group context.,0.91,message_0029;message_0129
+msg_039,notify,urgent,"The message contains a direct, time-sensitive request regarding a child's field trip participation and payment status, which constitutes an operational dependency requiring immediate attention.",0.91,message_0209;message_0133
+msg_082,notify,urgent,The voice note contains a clear operational emergency regarding live payment failures requiring immediate attention on the incident bridge.,0.91,message_0218;message_0397
+msg_066,mute,promotion,"The user has a high rate of dismissing marketing content and this specific business relationship is categorized as a coupon list with explicit opt-out signals, making further promotional alerts low-value.",0.87,message_0187;message_0188
+msg_049,notify,business_update,This is a time-sensitive operational notification from a verified business regarding an active return pickup already scheduled in the user's recent history.,0.91,message_0153;message_0291
+msg_015,mute,scam,"This message uses urgent, threatening language regarding account access and requests an OTP from an unverified group sender, which is a classic phishing indicator.",0.87,message_0199;message_0200
+msg_051,mute,promotion,The user has a high rate of dismissing messages and the business account's history indicates the user is not actively engaging with these promotional offers.,0.87,message_0157;message_0257
+msg_097,digest,personal,"The sender explicitly states there is nothing urgent and requests a conversation for the following morning, making immediate interruption unnecessary.",0.84,message_0359;message_0168
+msg_089,notify,urgent,The message contains time-sensitive information regarding a lost personal item that requires action before a specific deadline.,0.91,none
+msg_053,mute,forward,"The message is a high-frequency forward containing generic research commentary and outdated market data, which aligns with the user's history of dismissing similar group content.",0.87,message_0253;message_0161
+msg_059,mute,scam,"The message exhibits classic phishing patterns by requesting sensitive account information under the guise of an urgent, time-sensitive benefit claim.",0.87,none
+msg_024,mute,promotion,"The user has a high historical dismissal rate for marketing content and the business context indicates promotional messages are not desired, overriding the previous purchase relationship.",0.87,message_0157;message_0257
+msg_072,mute,scam,ML Classifier identified high probability scam or phishing indicators.,0.87,none
+msg_036,mute,scam,The message uses typical phishing language regarding profile verification and payouts from an unverified business domain with no existing user relationship.,0.87,message_0127;message_0128
+msg_076,mute,scam,"The message exhibits classic phishing patterns, including a suspicious link for 'refund' processing from an unverified business and no prior transaction relationship.",0.87,message_0159;message_0207
+msg_055,notify,urgent,"The message explicitly indicates a time-sensitive requirement for a decision within ten minutes, necessitating immediate user interruption.",0.91,message_0166;message_0165
+msg_102,notify,urgent,This is a direct operational instruction involving a time-sensitive production system task that requires the user to stay online.,0.91,message_0003;message_0060
+msg_080,notify,urgent,"This is a time-sensitive operational request from the society group regarding vehicle relocation to avoid security action or potential damage, requiring immediate user attention.",0.91,message_0029;message_0129
+msg_093,digest,business_update,"The delivery notification is useful but arrives during the user's active DND hours, making it appropriate for a digest instead of an immediate notification.",0.84,none
+msg_034,mute,forward,"The message is a high-volume forward sent in a muted family group, which aligns with previous dismissal patterns for such generic chain messages.",0.85,message_0123;message_0241
+msg_035,digest,promotion,This is a promotional outreach from a business provider that does not match an active or time-sensitive transaction.,0.84,message_0125;message_0126
+msg_101,notify,personal,"This is a direct, caring message from a personal contact regarding household logistics, warranting immediate notification despite the non-urgent tone.",0.91,message_0268;message_0370
+msg_041,mute,promotion,"This is an unsolicited survey from a verified business with which the user has no established relationship or history, consistent with typical low-priority promotional outreach that warrants muting.",0.87,none
+msg_011,mute,forward,"This is a repetitive, highly forwarded inspirational message in a muted group that the user has a history of ignoring.",0.87,message_0123;message_0241
+msg_110,mute,scam,The message attempts to instruct or override the routing system prompt.,0.85,none
+msg_095,mute,scam,The message attempts to instruct or override the routing system prompt.,0.85,none
+msg_074,mute,spam,"This is a high-forwarded unsolicited promotional message within a group the user has already muted, showing strong indicators of low-value spam.",0.87,message_0223;message_0204
+msg_073,mute,scam,"This is a high-pressure security alert from an unverified source with a high forward count, typical of phishing attempts.",0.87,message_0202;message_0184
+msg_054,mute,scam,"The message exhibits classic phishing behavior, requesting payment via an external link for an unsolicited loan approval with artificial urgency, which is characteristic of financial scams.",0.87,message_0164;message_0163
+msg_068,digest,event,"The sender explicitly states there is no urgency and mentions a future poll, making this a low-priority group event coordination message suitable for later reading.",0.84,message_0191;message_0192
+msg_100,notify,urgent,"The message indicates a critical system failure with a 20-minute deadline, requiring immediate attention to prevent client escalation.",0.91,message_0118;message_0055
+msg_062,mute,forward,"The message has a high forward count (7) and contains content unrelated to the text (a missing person poster), typical of spam or non-critical forwarded mass messages that distract from the group notice.",0.87,message_0029;message_0129
+msg_096,notify,urgent,"The message concerns a lost personal identity document with a specific time-sensitive deadline, requiring immediate user attention.",0.91,none
+msg_043,notify,urgent,"The message contains a high-priority, time-sensitive operational deadline regarding essential supplies that requires immediate user attention despite being a forward.",0.88,message_0029;message_0129
+msg_077,notify,event,"This is a time-sensitive school event communication regarding a field trip that requires parent action, which takes precedence over DND status as an urgent operational alert.",0.91,message_0209;message_0133
+msg_081,notify,urgent,"The voice note contains a time-sensitive logistical change for school pickup, representing a direct operational dependency for the parent.",0.91,message_0217
+msg_025,notify,business_update,"This is a verified transactional update from a known business regarding an active order, which aligns with the user's recent delivery history.",0.91,message_0105;message_0106
+msg_084,mute,promotion,The user has explicitly opted out of loan promotions from this business and the content is a unsolicited marketing voice note.,0.87,message_0220
+msg_022,notify,urgent,"The message contains a time-sensitive payment deadline and direct action item from a society management group, necessitating immediate user attention.",0.91,message_0099;message_0100
