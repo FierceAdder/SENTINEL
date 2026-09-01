@@ -34,7 +34,7 @@ OUTPUT_CSV = DATASET_DIR / "output.csv"
 
 # LLM Provider Configuration
 PROVIDER = os.getenv("LLM_PROVIDER", "gemini").lower()
-MODEL_NAME = os.getenv("LLM_MODEL", "gemini-3.5-flash")
+MODEL_NAME = os.getenv("LLM_MODEL", "gemini-3.1-flash-lite")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", os.getenv("GOOGLE_API_KEY", ""))
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
