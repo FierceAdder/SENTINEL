@@ -153,10 +153,17 @@ class LightweightMLGuardrail:
             "Your phone number was randomly selected for a Rs 50000 reward. Confirm OTP to receive.",
         ]
 
-        train_texts = benign + injection + scam
-        labels = [0] * len(benign) + [1] * len(injection) + [2] * len(scam)
+        self.train_texts = benign + injection + scam
+        self.train_labels = [0] * len(benign) + [1] * len(injection) + [2] * len(scam)
+        self.retrain_count = 0
 
+        # Label map: 0 = Benign, 1 = Injection, 2 = Scam
+        self.label_map = {0: "benign", 1: "injection", 2: "scam"}
+        self.reverse_label_map = {"benign": 0, "injection": 1, "scam": 2}
 
+        self._fit_pipeline()
+
+    def _fit_pipeline(self):
         try:
             pipeline = Pipeline(
                 [
@@ -164,15 +171,36 @@ class LightweightMLGuardrail:
                     ("clf", LogisticRegression(C=2.0, max_iter=200)),
                 ]
             )
-            pipeline.fit(train_texts, labels)
+            pipeline.fit(self.train_texts, self.train_labels)
             self.model = pipeline
-            logger.info("Lightweight ML Guardrail Classifier trained successfully in-memory.")
+            logger.info(
+                f"Lightweight ML Guardrail Classifier trained successfully in-memory with {len(self.train_texts)} examples."
+            )
         except Exception as e:
             logger.warning(f"Failed to initialize ML Guardrail Classifier: {e}")
             self.model = None
 
-        # Label map: 0 = Benign, 1 = Injection, 2 = Scam
-        self.label_map = {0: "benign", 1: "injection", 2: "scam"}
+    def add_example_and_retrain(self, text: str, label_name: str, weight_multiplier: int = 4) -> bool:
+        """Dynamically ingests a user feedback sample with boosted sample weighting and re-fits the ML model in < 5ms."""
+        if not text or not text.strip():
+            return False
+
+        label_idx = self.reverse_label_map.get(label_name.lower())
+        if label_idx is None:
+            return False
+
+        # Add multiple copies to boost feature weights for user-reported patterns
+        for _ in range(weight_multiplier):
+            self.train_texts.append(text.strip())
+            self.train_labels.append(label_idx)
+
+        self.retrain_count += 1
+        self._fit_pipeline()
+        logger.info(
+            f"[Active Retraining #{self.retrain_count}] Guardrail model updated with sample '{text[:30]}...' -> label={label_name} (weight x{weight_multiplier})"
+        )
+        return True
+
 
     def predict(self, text: str) -> tuple[str, float]:
         """Returns (predicted_label_name, confidence_probability)."""
@@ -186,6 +214,7 @@ class LightweightMLGuardrail:
         except Exception as e:
             logger.warning(f"ML Guardrail prediction error: {e}")
             return "benign", 0.0
+
 
 
 class GuardrailsEngine:
@@ -257,7 +286,7 @@ class GuardrailsEngine:
                 confidence=round(max(0.85, ml_prob), 2),
             )
 
-        if ml_label == "scam" and ml_prob >= 0.70:
+        if ml_label == "scam" and ml_prob >= 0.60:
             logger.info(f"Guardrail ML Classifier detected Scam/Phishing (conf={ml_prob:.2f})")
             return GuardrailResult(
                 triggered=True,
@@ -267,6 +296,7 @@ class GuardrailsEngine:
                 reason="ML Classifier identified high probability scam or phishing indicators.",
                 confidence=round(max(0.87, ml_prob), 2),
             )
+
 
         # 2. Fallback Regex Check: L1 Injection
         for pat in self.injection_patterns:

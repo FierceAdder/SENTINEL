@@ -4,8 +4,6 @@ Provides REST and WebSocket endpoints for real-time notification routing,
 decision streaming, digest management, analytics, and preference configuration.
 """
 
-import asyncio
-import csv
 import logging
 import sys
 import time
@@ -29,6 +27,7 @@ import config
 from calibrator import SelfCalibrator
 from confidence import ConfidenceCalibrator
 from context_builder import ContextBuilder
+from feedback import FeedbackEngine
 from guardrails import GuardrailsEngine
 from introspector import DecisionIntrospector
 from knowledge_builder import KnowledgeStore
@@ -53,6 +52,7 @@ class PipelineState:
         self.introspector = None
         self.calibrator = None
         self.db = None
+        self.feedback_engine = None
         self.start_time = time.time()
 
     def ensure_initialized(self):
@@ -69,6 +69,7 @@ class PipelineState:
         self.router = RouterEngine(self.provider, self.guardrails)
         self.introspector = DecisionIntrospector()
         self.calibrator = ConfidenceCalibrator()
+        self.feedback_engine = FeedbackEngine(self.db, self.guardrails, self.router)
 
         if config.ENABLE_SELF_CALIBRATION and config.SAMPLE_MESSAGES_CSV.exists():
             try:
@@ -81,6 +82,7 @@ class PipelineState:
 
         self._initialized = True
         logger.info("SENTINEL Pipeline components successfully initialized.")
+
 
 
 state = PipelineState()
@@ -223,8 +225,28 @@ def _route_single_internal(req: SingleRouteRequest) -> Dict[str, Any]:
         state.db.save_decision(decision_dict)
         return decision_dict
 
-    # Check if sender is a priority contact during DND
+    # ── DND enforcement ─────────────────────────────────────────────────────────
+    # Priority contacts still break through DND (scams never do)
     is_priority = sender and sender in prefs.get("priority_contacts", [])
+
+    def _in_dnd_window(prefs: dict) -> bool:
+        """Returns True if current local time is within DND start→end window."""
+        if not prefs.get("dnd_enabled"):
+            return False
+        try:
+            now = datetime.now()
+            start_h, start_m = map(int, prefs.get("dnd_start", "22:00").split(":"))
+            end_h, end_m = map(int, prefs.get("dnd_end", "07:00").split(":"))
+            dnd_start_min = start_h * 60 + start_m
+            dnd_end_min = end_h * 60 + end_m
+            now_min = now.hour * 60 + now.minute
+            if dnd_start_min > dnd_end_min:  # Crosses midnight (e.g. 22:00 → 07:00)
+                return now_min >= dnd_start_min or now_min < dnd_end_min
+            return dnd_start_min <= now_min < dnd_end_min
+        except Exception:
+            return False
+
+    in_dnd = _in_dnd_window(prefs)
 
     # Format into standard dict for context builder
     msg_dict = {
@@ -256,20 +278,32 @@ def _route_single_internal(req: SingleRouteRequest) -> Dict[str, Any]:
     introspected = state.introspector.introspect([raw_decision])
     calibrated = state.calibrator.calibrate_decisions(introspected)[0]
 
-    # Priority contact override
-    if is_priority and calibrated.action == "digest" and calibrated.message_type != "scam":
-        calibrated.action = "notify"
-        calibrated.reason = f"[Priority Contact] {calibrated.reason}"
+    # Priority contact override: VIP senders always notify (never for scam)
+    guardrail_override = ""
+    if is_priority and calibrated.message_type != "scam":
+        if calibrated.action != "notify":
+            calibrated.action = "notify"
+        if "[Priority Contact]" not in calibrated.reason:
+            calibrated.reason = f"[Priority Contact] {calibrated.reason}"
         calibrated.confidence = max(calibrated.confidence, 0.90)
+        guardrail_override = "VIP_PRIORITY_CONTACT"
+
+    # DND enforcement: during quiet hours, notify → digest for non-priority senders
+    # Scam/injection decisions are NEVER downgraded by DND — safety overrides sleep
+    elif in_dnd and not is_priority and calibrated.action == "notify" and calibrated.message_type not in ("scam", "urgent"):
+        calibrated.action = "digest"
+        calibrated.reason = f"[DND] {calibrated.reason}"
+        calibrated.confidence = max(calibrated.confidence, 0.80)
+        guardrail_override = "DND_SCHEDULE"
 
     latency_ms = round((time.perf_counter() - start_t) * 1000, 2)
 
-    # Extract guardrail layer if triggered
+    # Extract guardrail layer if triggered — keyed by msg_id, not [-1], to be concurrency-safe
     guardrail_layer = ""
-    if state.router.decision_journal:
-        last_journal = state.router.decision_journal[-1]
-        if last_journal.get("message_id") == msg_id:
-            guardrail_layer = last_journal.get("guardrail_layer", "")
+    for journal_entry in reversed(state.router.decision_journal):
+        if journal_entry.get("message_id") == msg_id:
+            guardrail_layer = journal_entry.get("guardrail_layer", "")
+            break
 
     decision_dict = {
         "message_id": calibrated.message_id,
@@ -285,7 +319,7 @@ def _route_single_internal(req: SingleRouteRequest) -> Dict[str, Any]:
         "reason": calibrated.reason,
         "confidence": calibrated.confidence,
         "evidence_message_ids": calibrated.evidence_message_ids,
-        "guardrail_layer": guardrail_layer,
+        "guardrail_layer": guardrail_override or guardrail_layer,
         "latency_ms": latency_ms,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -320,12 +354,17 @@ async def route_batch(req: BatchRouteRequest):
     and returns all decision records.
     """
     results = []
+    errors = []
     for msg in req.messages:
-        dec = _route_single_internal(msg)
-        results.append(dec)
-        await ws_manager.broadcast({"event": "new_decision", "data": dec})
+        try:
+            dec = _route_single_internal(msg)
+            results.append(dec)
+            await ws_manager.broadcast({"event": "new_decision", "data": dec})
+        except Exception as e:
+            logger.exception(f"Error routing batch item {msg.message_id}: {e}")
+            errors.append({"message_id": msg.message_id, "error": str(e)})
 
-    return {"total": len(results), "decisions": results}
+    return {"total": len(results), "errors": errors, "decisions": results}
 
 
 @app.get("/api/history", summary="Get paginated history of routed notifications")
@@ -395,19 +434,19 @@ def update_preferences(prefs: PreferencesModel):
     return {"status": "success", "preferences": saved}
 
 
-@app.post("/api/feedback", summary="Submit a user correction for active reinforcement")
+@app.post("/api/feedback", summary="Submit a user correction for active reinforcement & retraining")
 async def submit_feedback(fb: FeedbackModel):
     state.ensure_initialized()
-    saved = state.db.save_feedback(fb.model_dump())
-    await ws_manager.broadcast({"event": "feedback_received", "data": saved})
-    return {"status": "success", "feedback": saved}
+    result = state.feedback_engine.process_feedback(fb.model_dump())
+    await ws_manager.broadcast({"event": "feedback_received", "data": result})
+    return result
+
 
 
 @app.get("/api/health", summary="Health check & component availability")
 def health_check():
     state.ensure_initialized()
     import pytesseract
-    from PIL import Image
 
 
     tesseract_ok = False

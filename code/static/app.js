@@ -8,6 +8,8 @@ class SentinelDashboard {
   constructor() {
     this.ws = null;
     this.reconnectTimer = null;
+    this.reconnectAttempts = 0;
+    this.maxReconnectAttempts = 8;
     this.currentFilter = 'all';
     this.activeTab = 'live';
     this.actionChart = null;
@@ -233,6 +235,7 @@ class SentinelDashboard {
 
       this.ws.onopen = () => {
         this.updateStatusPill(true, "Live: Active Stream");
+        this.reconnectAttempts = 0;  // reset backoff on successful connect
         if (this.reconnectTimer) {
           clearTimeout(this.reconnectTimer);
           this.reconnectTimer = null;
@@ -253,8 +256,14 @@ class SentinelDashboard {
       };
 
       this.ws.onclose = () => {
-        this.updateStatusPill(false, "Reconnecting...");
-        this.reconnectTimer = setTimeout(() => this.initWebSocket(), 3000);
+        this.reconnectAttempts++;
+        if (this.reconnectAttempts > this.maxReconnectAttempts) {
+          this.updateStatusPill(false, "Offline Mode — reload to retry");
+          return;  // Stop reconnecting after max attempts
+        }
+        const delay = Math.min(3000 * Math.pow(1.5, this.reconnectAttempts - 1), 30000);
+        this.updateStatusPill(false, `Reconnecting (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
+        this.reconnectTimer = setTimeout(() => this.initWebSocket(), delay);
       };
 
       this.ws.onerror = () => {
