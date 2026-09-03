@@ -20,9 +20,9 @@ class PRISM:
     """Local PII Detection and Redaction Engine."""
 
     def __init__(self):
-        # Regex patterns for sensitive PII
+        # Regex patterns for sensitive PII (supports US, International, and Indian 5+5 mobile numbers)
         self.phone_pattern = re.compile(
-            r"\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"
+            r"\b(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3,5}\)?[-.\s]?\d{3,5}[-.\s]?\d{4}|\d{5}[-.\s]?\d{5})\b"
         )
         self.email_pattern = re.compile(
             r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
@@ -70,7 +70,31 @@ class PRISM:
 
         sanitized = self.otp_value_pattern.sub(replace_otp, sanitized)
 
-        # 2. Redact Phone numbers
+        # 2. Redact Aadhaar (12-digit number - must be checked before 10-digit phone)
+        aadhaars = self.aadhaar_pattern.findall(sanitized)
+        for idx, aadh in enumerate(set(aadhaars)):
+            token = f"[AADHAAR_{idx+1}]"
+            sanitized = sanitized.replace(aadh, token)
+            counts["AADHAAR"] = counts.get("AADHAAR", 0) + 1
+            redaction_map.append((aadh, token))
+
+        # 3. Redact PAN (5 letters + 4 digits + 1 letter)
+        pans = self.pan_pattern.findall(sanitized)
+        for idx, pan in enumerate(set(pans)):
+            token = f"[PAN_{idx+1}]"
+            sanitized = sanitized.replace(pan, token)
+            counts["PAN"] = counts.get("PAN", 0) + 1
+            redaction_map.append((pan, token))
+
+        # 4. Redact Emails
+        emails = self.email_pattern.findall(sanitized)
+        for idx, email in enumerate(set(emails)):
+            token = f"[EMAIL_{idx+1}]"
+            sanitized = sanitized.replace(email, token)
+            counts["EMAIL"] = counts.get("EMAIL", 0) + 1
+            redaction_map.append((email, token))
+
+        # 5. Redact Phone numbers (10 digits)
         phones = self.phone_pattern.findall(sanitized)
         for idx, phone in enumerate(set(phones)):
             # Avoid replacing short digits or false positives
@@ -79,30 +103,6 @@ class PRISM:
                 sanitized = sanitized.replace(phone, token)
                 counts["PHONE"] = counts.get("PHONE", 0) + 1
                 redaction_map.append((phone, token))
-
-        # 3. Redact Emails
-        emails = self.email_pattern.findall(sanitized)
-        for idx, email in enumerate(set(emails)):
-            token = f"[EMAIL_{idx+1}]"
-            sanitized = sanitized.replace(email, token)
-            counts["EMAIL"] = counts.get("EMAIL", 0) + 1
-            redaction_map.append((email, token))
-
-        # 4. Redact Aadhaar
-        aadhaars = self.aadhaar_pattern.findall(sanitized)
-        for idx, aadh in enumerate(set(aadhaars)):
-            token = f"[AADHAAR_{idx+1}]"
-            sanitized = sanitized.replace(aadh, token)
-            counts["AADHAAR"] = counts.get("AADHAAR", 0) + 1
-            redaction_map.append((aadh, token))
-
-        # 5. Redact PAN
-        pans = self.pan_pattern.findall(sanitized)
-        for idx, pan in enumerate(set(pans)):
-            token = f"[PAN_{idx+1}]"
-            sanitized = sanitized.replace(pan, token)
-            counts["PAN"] = counts.get("PAN", 0) + 1
-            redaction_map.append((pan, token))
 
         # 6. Redact Money amounts
         money_matches = self.money_pattern.findall(sanitized)
