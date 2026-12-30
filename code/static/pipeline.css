@@ -1,0 +1,136 @@
+/* Message walkthrough. Loaded after landing.css, which holds the tokens and buttons. */
+a.brand { color: inherit; text-decoration: none; min-height: 44px; }
+.walk { padding: 80px var(--edge) 80px; max-width: 1600px; margin: 0 auto; }
+.walk-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 40px; margin-bottom: 16px; }
+.walk-head h1 { font-size: clamp(2rem, 3vw, 2.75rem); }
+.walk-head p { color: var(--text-2); }
+
+.board { --phone: clamp(250px, 24vw, 330px); position: relative; padding-bottom: 10px; }
+.phone { position: absolute; inset: 0 auto 0 0; width: var(--phone); background: var(--card); border: 1px solid var(--control); border-radius: 28px; }
+.board-head { position: relative; display: grid; grid-template-columns: var(--phone) minmax(0, 1fr); align-items: end; min-height: 52px; padding-bottom: 8px; font-size: 0.875rem; color: var(--text-2); }
+.board-head > span { padding-left: 22px; }
+.stage-names, .lane { position: relative; margin: 0 104px 0 56px; }
+.stage-names { height: 2.6em; }
+.stage-names span { position: absolute; bottom: 0; left: calc(var(--i) / 8 * 100%); width: 72px; margin-left: -36px; text-align: center; line-height: 1.25; font-size: 0.8125rem; color: var(--text-3); transition: color 240ms var(--ease); }
+.stage-names .now { color: var(--text); }
+
+#messages li { position: relative; display: grid; grid-template-columns: var(--phone) minmax(0, 1fr); align-items: center; height: 44px; }
+.msg { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; margin: 0 8px; padding: 3px 14px; height: 42px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 0.875rem; line-height: 1.28; text-align: left; cursor: pointer; transition: background-color 240ms var(--ease), color 400ms var(--ease), opacity 400ms var(--ease), transform 500ms var(--ease); }
+.msg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg time, .msg span { color: var(--text-3); font-size: 0.8125rem; transition: color 400ms var(--ease); }
+.msg span { grid-column: 1 / -1; }
+.msg[aria-current] { background: var(--raised); }
+.msg[aria-current] :is(time, span) { color: var(--text-2); }
+.waiting .msg { opacity: 0; transform: translateY(-14px) scale(0.98); }
+.waiting .lane { opacity: 0; }
+/* The phone shows each result at its own volume */
+.at-end.mute .msg b, .at-end.threat .msg b { color: var(--text-3); font-weight: 400; }
+.at-end.digest .msg b { color: var(--text-2); font-weight: 400; }
+.at-end.notify .msg b { color: var(--notify); }
+
+.lane { height: 100%; opacity: 0.5; transition: opacity 300ms var(--ease); }
+.lane > * { position: absolute; top: 50%; }
+.current .lane { opacity: 1; }
+.opening .lane { opacity: 1; }
+.base, .trail { left: 0; right: 0; height: 2px; margin-top: -1px; }
+.base { background: var(--line); }
+.trail { background: currentColor; transform: scaleX(var(--p)); transform-origin: 0 50%; transition: transform var(--move) var(--glide), background-color 300ms var(--ease); }
+.lane { color: #a1a1a6; --p: 0; --move: 620ms; --glide: cubic-bezier(0.65, 0, 0.2, 1); }
+.opening .lane { --move: 240ms; --glide: linear; }
+.tone-notify .lane { color: var(--notify); }
+.tone-threat .lane { color: var(--danger); }
+.tone-mute .lane { color: #77777d; }
+.stop { left: calc(var(--i) / 8 * 100%); width: 28px; height: 40px; margin: -20px 0 0 -14px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.stop::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--deep); border: 2px solid #55555b; transition: background-color 240ms var(--ease), border-color 240ms var(--ease); }
+.stop.passed::before { background: currentColor; border-color: currentColor; }
+.stop { color: inherit; }
+.stop.skipped::before { width: 6px; height: 6px; background: var(--deep); border: 1px solid #55555b; }
+/* Parked to the left of the lane: overflow on that side never makes the page scroll */
+.runner { left: -100%; width: 100%; height: 0; pointer-events: none; transform: translateX(calc(var(--p) * 100%)); transition: transform var(--move) var(--glide); }
+.runner::before { content: ''; position: absolute; box-sizing: border-box; right: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: currentColor; border: 4px solid var(--deep); outline: 2px solid currentColor; opacity: 0; transition: opacity 240ms var(--ease); }
+.current .runner::before, .opening .runner::before { opacity: 1; }
+.end { left: calc(100% + 20px); transform: translate(-8px, -50%); opacity: 0; font-size: 0.875rem; font-weight: 500; transition: opacity 300ms 300ms var(--ease), transform 300ms 300ms var(--ease); }
+.at-end .end { opacity: 1; transform: translate(0, -50%); }
+
+.inspector { margin-top: 16px; scroll-margin-top: 80px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.controls .btn { min-width: 76px; cursor: pointer; font-family: inherit; }
+.controls .btn:disabled { opacity: 0.45; cursor: default; }
+#position { margin-left: auto; color: var(--text-2); font-size: 0.9375rem; }
+.stage { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 24px clamp(32px, 6vw, 96px); padding: clamp(20px, 2vw, 32px); min-height: 280px; align-items: start; }
+.stage h2 { font-size: clamp(1.625rem, 2.4vw, 2.25rem); letter-spacing: -0.02em; line-height: 1.15; }
+.stage .about { margin-top: 12px; color: var(--text-2); max-width: 32em; }
+.stage .result { margin-top: 16px; font-weight: 500; }
+.result.notify { color: var(--notify); }
+.result.threat { color: var(--danger); }
+.bubble { padding: 16px 20px; background: var(--card); border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; font-size: 1.125rem; line-height: 1.55; }
+.bubble + .rows { margin-top: 12px; }
+.rows > div { display: flex; justify-content: space-between; gap: 24px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
+.rows dt { color: var(--text-2); flex: none; }
+.rows dd { text-align: right; }
+.rows .dropped { color: var(--text-3); text-decoration: line-through; }
+.rows .hit { color: var(--danger); }
+.stagger > * { animation: settle 420ms var(--ease) backwards; animation-delay: calc(var(--n, 0) * 90ms + 120ms); }
+.redacting .raw { animation: hide 450ms 500ms var(--ease) forwards; }
+.redacting .token { animation: show 450ms 600ms var(--ease) forwards; }
+@keyframes hide { to { opacity: 0; filter: blur(8px); transform: translateY(-0.4em); } }
+@keyframes show { to { opacity: 1; filter: none; transform: none; } }
+
+.meter { padding: 10px 0; }
+.meter-label { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9375rem; }
+.meter-label span:last-child { font-variant-numeric: tabular-nums; }
+.meter-track { position: relative; height: 12px; border-radius: 3px; background: var(--raised); }
+.meter-track i { position: absolute; inset: 0; border-radius: 3px; background: #a1a1a6; transform-origin: 0 50%; transform: scaleX(var(--v)); animation: fill 800ms 200ms var(--ease) backwards; }
+.meter.hit i { background: var(--danger); }
+.meter-track b { position: absolute; top: -4px; bottom: -4px; left: var(--limit); width: 2px; background: var(--text); }
+.meter small { display: block; margin-top: 6px; color: var(--text-3); font-size: 0.8125rem; }
+@keyframes fill { from { transform: scaleX(0); } }
+
+.scale { position: relative; height: 12px; margin: 16px 0 36px; border-radius: 3px; background: var(--raised); }
+.scale .band { position: absolute; top: 0; bottom: 0; left: var(--from); width: var(--width); background: #6a6a70; border-radius: 3px; }
+.scale .mark { position: absolute; inset: -6px 0; transform: translateX(var(--to)); animation: slide 900ms 500ms cubic-bezier(0.65, 0, 0.2, 1) backwards; }
+.scale .mark::before { content: ''; position: absolute; left: -2px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--text); }
+.scale small { position: absolute; top: 20px; color: var(--text-3); font-size: 0.8125rem; }
+.scale small:last-child { right: 0; }
+@keyframes slide { from { transform: translateX(var(--start)); } }
+
+.change { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: clamp(1.5rem, 2.6vw, 2.25rem); font-weight: 500; line-height: 1.3; margin-bottom: 16px; }
+.change .was { color: var(--text-3); text-decoration: line-through; text-decoration-thickness: 2px; }
+.change .notify { color: var(--notify); }
+.change .threat { color: var(--danger); }
+.notice { padding: 20px 24px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.notice b { display: block; font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 500; line-height: 1.25; letter-spacing: -0.02em; }
+.notice p { margin-top: 8px; color: var(--text-2); }
+.notice.notify { background: var(--notify); border-color: var(--notify); color: #141415; }
+.notice.notify p { color: #2b2109; }
+.notice.threat b { color: var(--danger); }
+.notice.mute b { color: var(--text-3); }
+.footnote { max-width: 60em; margin: 20px 0 28px; color: var(--text-3); font-size: 0.875rem; }
+
+@media (hover: hover) and (pointer: fine) {
+  .msg:hover { background: var(--raised); }
+  .stop:hover::before { border-color: var(--text); }
+}
+
+@media (max-width: 1100px) {
+  .walk { padding-top: 84px; }
+  .phone { width: 100%; }
+  .board-head { display: block; min-height: 0; padding: 14px 0 4px; }
+  .stage-names { display: none; }
+  #messages li { grid-template-columns: minmax(0, 1fr); height: 74px; align-content: center; }
+  .msg { height: 44px; padding: 3px 12px; }
+  .lane { height: 24px; margin: 0 24px 0 24px; }
+  .stop { height: 24px; margin-top: -12px; }
+  .end { display: none; }
+  .inspector { margin-top: 16px; }
+  #position { width: 100%; margin: 4px 0 0; }
+  .controls .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .redacting .raw { opacity: 0; }
+  .redacting .token { opacity: 1; filter: none; transform: none; }
+}
+@media (max-width: 860px) {
+  .stage { grid-template-columns: minmax(0, 1fr); min-height: 440px; align-content: start; }
+}

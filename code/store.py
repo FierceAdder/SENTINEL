@@ -182,11 +182,11 @@ class StorageEngine:
                 count_params.append(action.lower())
 
             if search and search.strip():
-                query += " AND (raw_text LIKE ? OR reason LIKE ? OR sender_id LIKE ? OR message_id LIKE ?)"
-                count_query += " AND (raw_text LIKE ? OR reason LIKE ? OR sender_id LIKE ? OR message_id LIKE ?)"
+                query += " AND (raw_text LIKE ? OR reason LIKE ? OR sender_name LIKE ? OR sender_id LIKE ? OR message_id LIKE ?)"
+                count_query += " AND (raw_text LIKE ? OR reason LIKE ? OR sender_name LIKE ? OR sender_id LIKE ? OR message_id LIKE ?)"
                 term = f"%{search.strip()}%"
-                params.extend([term, term, term, term])
-                count_params.extend([term, term, term, term])
+                params.extend([term] * 5)
+                count_params.extend([term] * 5)
 
             query += " ORDER BY id DESC LIMIT ? OFFSET ?"
             params.extend([limit, offset])

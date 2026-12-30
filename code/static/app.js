@@ -1,23 +1,98 @@
 /**
- * SENTINEL - Web Dashboard Client Application
- * Handles real-time WebSocket streams, interactive simulator, digest tray,
- * threat shielding, telemetry charts, and user focus preferences.
+ * Sentinel dashboard: live message list, simulator, digest, scam log,
+ * analytics and preferences on top of the REST and WebSocket API in server.py.
  */
+
+const $ = (id) => document.getElementById(id);
+const WIDE = window.matchMedia('(min-width: 1181px)');  // list and detail side by side, as in style.css
+
+const VIEWS = { live: 'Live', digest: 'Digest', scams: 'Scam Shield', simulator: 'Simulator', analytics: 'Analytics', preferences: 'Preferences' };
+const RULE_FIELDS = { priority: 'priority_contacts', muted: 'muted_senders' };
+const CORRECTIONS = { notify: 'It should have interrupted me', digest: 'It could have waited', mute: 'I didn’t need to see it' };
+
+// guardrail_layer values written by server.py and guardrails.py
+const LAYERS = {
+  L1_ML_PROMPT_INJECTION: { short: 'Prompt injection', long: 'Prompt injection, spotted by the classifier' },
+  L1_REGEX_PROMPT_INJECTION: { short: 'Prompt injection', long: 'Prompt injection, matched a known pattern' },
+  L2_ML_SCAM: { short: 'Scam wording', long: 'Scam wording, spotted by the classifier' },
+  L2_REGEX_SCAM: { short: 'Scam wording', long: 'Scam wording, matched a known pattern' },
+  L2_PHISHING_DOMAIN: { short: 'Phishing link', long: 'Link to a phishing domain' },
+  USER_PREFERENCE_MUTE: { short: 'Your mute list', long: 'Sender is on your mute list' },
+  VIP_PRIORITY_CONTACT: { short: 'Your notify list', long: 'Sender is on your always-notify list' },
+  SENSITIVITY_STRICT: { short: 'Strict setting', long: 'Held back by your strict sensitivity' },
+  SENSITIVITY_RELAXED: { short: 'Relaxed setting', long: 'Let through by your relaxed sensitivity' },
+  DND_SCHEDULE: { short: 'Quiet hours', long: 'Held back by quiet hours' },
+};
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+async function getJson(url, { method = 'GET', body } = {}) {
+  let res;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('the server can’t be reached');
+  }
+  if (!res.ok) throw new Error(`the server returned an error (${res.status})`);
+  return res.json();
+}
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+
+const icon = (name, label) =>
+  `<svg class="icon" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}><use href="#i-${name === 'threat' ? 'scam' : name}"/></svg>`;
+
+const words = (s) => {
+  const text = String(s || '').replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+const senderName = (item) => item.sender_name || item.sender_id || 'Unknown sender';
+const senderKey = (item) => item.sender_id || item.sender_name;  // the value routing checks against sender rules
+const messageText = (item) => item.raw_text || (item.media_type ? `${words(item.media_type)}, no text` : 'No text');
+const isThreat = (item) => item.action === 'mute' && (item.message_type === 'scam' || /^L\d_/.test(item.guardrail_layer));
+const tone = (item) => (isThreat(item) ? 'threat' : ['notify', 'digest', 'mute'].includes(item.action) ? item.action : 'digest');
+const decisionLabel = (item) => (isThreat(item) ? 'Muted as a threat' : { notify: 'Notified', digest: 'Sent to digest', mute: 'Muted' }[item.action] || '');
+const markTokens = (text) => esc(text).replace(/\[[A-Z]+_\d+\]/g, '<mark>$&</mark>');
+
+// SQLite's CURRENT_TIMESTAMP has no zone but is UTC
+const toDate = (iso) => new Date(/(Z|[+-]\d\d:\d\d)$/.test(iso) ? iso : `${String(iso).replace(' ', 'T')}Z`);
+const formatDate = (iso, options) => {
+  const date = toDate(iso);
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(undefined, options).format(date);
+};
+const timeShort = (iso) => formatDate(iso, { hour: 'numeric', minute: '2-digit' });
+const dateShort = (iso) => formatDate(iso, { day: 'numeric', month: 'short' });
+const dateFull = (iso) => formatDate(iso, { dateStyle: 'medium', timeStyle: 'short' });
+function dayLabel(iso) {
+  const day = toDate(iso).toDateString();
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (day === new Date().toDateString()) return 'Today';
+  if (day === yesterday.toDateString()) return 'Yesterday';
+  return formatDate(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) || 'Undated';
+}
+function duration(ms) {
+  if (!ms || ms < 1) return 'under 1 ms';
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+}
+function uptime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return `${Math.floor(seconds)}s`;
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+const barsHtml = (bars, total) => bars.map(b => `
+  <div>
+    <div class="bar-label"><span>${esc(b.label)}</span><span>${b.count}${total ? `, ${Math.round((b.count / total) * 100)}%` : ''}</span></div>
+    <div class="bar-track">${b.count ? `<i class="${b.tone}" style="width:${(b.count / total) * 100}%"></i>` : ''}</div>
+  </div>`).join('');
 
 class SentinelDashboard {
   constructor() {
-    this.ws = null;
-    this.reconnectTimer = null;
-    this.reconnectAttempts = 0;
-    this.maxReconnectAttempts = 8;
-    this.currentFilter = 'all';
-    this.activeTab = 'live';
-    this.actionChart = null;
-    this.guardrailChart = null;
-    this.priorityTags = [];
-    this.mutedTags = [];
-    this.activeFeedbackMessageId = null;
-    this.selectedFeedbackAction = null;
     this.presets = {
       urgent_work: {
         sender_name: "Sarah (Tech Lead)",
@@ -70,850 +145,687 @@ class SentinelDashboard {
       }
     };
 
-    this.init();
-  }
+    this.view = null;
+    this.filter = 'all';
+    this.items = [];
+    this.selected = null;
+    this.listRequest = 0;
+    this.reconnectAttempts = 0;
+    this.maxReconnectAttempts = 8;
+    this.prefs = {};
+    this.tags = { priority: [], muted: [] };
+    this.prefsDirty = false;
 
-  init() {
     this.bindEvents();
-    this.initWebSocket();
+    this.resetTrace();
+    this.openView(this.viewFromHash() || 'live');
+    this.connect();
     this.loadStats();
-    this.loadHistory();
+    this.loadBadges();
     this.loadPreferences();
-    this.initCharts();
-    this.startPeriodicRefresh();
+    setInterval(() => this.loadStats(), 10000);
   }
 
-  // ── Navigation & Event Binding ─────────────────────────────────────────────
   bindEvents() {
-    // Navigation Tabs
-    document.querySelectorAll('.nav-tab').forEach(tab => {
-      tab.addEventListener('click', (e) => {
-        const targetTab = tab.getAttribute('data-tab');
-        this.switchTab(targetTab);
-      });
+    window.addEventListener('hashchange', () => {
+      const view = this.viewFromHash();
+      if (!view) return;
+      this.openView(view);
+      window.scrollTo(0, 0);
+      $('main').focus({ preventScroll: true });
     });
+    document.querySelector('.skip-link').addEventListener('click', (e) => {
+      e.preventDefault();  // the URL hash belongs to the router
+      $('main').focus();
+    });
+    $('menu-btn').addEventListener('click', () => this.toggleMenu());
 
-    // Feed Filter Buttons
-    document.querySelectorAll('.filter-btn').forEach(btn => {
+    document.querySelectorAll('.filter').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.currentFilter = btn.getAttribute('data-filter');
-        this.applyFeedFilter();
+        this.filter = btn.dataset.filter;
+        document.querySelectorAll('.filter').forEach(b => b.setAttribute('aria-pressed', b === btn));
+        this.loadList(true);
       });
     });
+    let searchTimer;
+    $('search').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => this.loadList(true), 200);
+    });
+    $('refresh').addEventListener('click', () => this.refresh());
+    $('mark-all-read').addEventListener('click', () => this.markRead());
 
-    // Refresh Feed Button
-    const refreshBtn = document.getElementById('btn-refresh-feed');
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => {
-        this.loadHistory();
-        this.loadStats();
-      });
-    }
-
-    // Jump to Simulator Button
-    const jumpBtn = document.getElementById('btn-jump-to-sim');
-    if (jumpBtn) {
-      jumpBtn.addEventListener('click', () => this.switchTab('simulator'));
-    }
-
-    // Simulator Form Submit
-    const simForm = document.getElementById('simulator-form');
-    if (simForm) {
-      simForm.addEventListener('submit', (e) => this.handleSimulatorSubmit(e));
-    }
-
-    // Preset Chips
-    document.querySelectorAll('.chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        const key = chip.getAttribute('data-preset');
-        this.applyPreset(key);
-      });
+    const list = $('message-list');
+    list.addEventListener('click', (e) => {
+      const read = e.target.closest('[data-read]');
+      if (read) return this.markRead(read.dataset.read);
+      if (e.target.closest('[data-retry]')) return this.loadList(true);
+      const row = e.target.closest('.row');
+      if (row) this.select(this.items.find(i => i.message_id === row.dataset.id), true);
+    });
+    list.addEventListener('keydown', (e) => {
+      if (!e.target.matches('.row') || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      e.preventDefault();
+      const rows = [...list.querySelectorAll('.row')];
+      const next = rows[rows.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)];
+      if (next) next.focus();
     });
 
-    // Clear Simulator
-    const clearBtn = document.getElementById('btn-clear-sim');
-    if (clearBtn) {
-      clearBtn.addEventListener('click', () => {
-        document.getElementById('sim-message-text').value = '';
-        document.getElementById('sim-verdict-banner').style.display = 'none';
-        this.resetPipelineSteps();
-      });
-    }
-
-    // Mark All Digest Read
-    const markAllReadBtn = document.getElementById('btn-mark-all-read');
-    if (markAllReadBtn) {
-      markAllReadBtn.addEventListener('click', () => this.markAllDigestRead());
-    }
-
-    // Preferences Form
-    const prefForm = document.getElementById('preferences-form');
-    if (prefForm) {
-      prefForm.addEventListener('submit', (e) => this.handleSavePreferences(e));
-    }
-
-    // Priority Contact Tags Input
-    const priorityInput = document.getElementById('pref-priority-input');
-    if (priorityInput) {
-      priorityInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const val = priorityInput.value.trim();
-          if (val && !this.priorityTags.includes(val)) {
-            this.priorityTags.push(val);
-            this.renderTags('priority-tag-list', this.priorityTags, (tag) => {
-              this.priorityTags = this.priorityTags.filter(t => t !== tag);
-              this.renderTags('priority-tag-list', this.priorityTags);
-            });
-            priorityInput.value = '';
-          }
-        }
-      });
-    }
-
-    // Muted Senders Tags Input
-    const mutedInput = document.getElementById('pref-muted-input');
-    if (mutedInput) {
-      mutedInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const val = mutedInput.value.trim();
-          if (val && !this.mutedTags.includes(val)) {
-            this.mutedTags.push(val);
-            this.renderTags('muted-tag-list', this.mutedTags, (tag) => {
-              this.mutedTags = this.mutedTags.filter(t => t !== tag);
-              this.renderTags('muted-tag-list', this.mutedTags);
-            });
-            mutedInput.value = '';
-          }
-        }
-      });
-    }
-
-    // Feedback Modal Buttons
-    const modalClose = document.getElementById('modal-close-btn');
-    const modalCancel = document.getElementById('modal-cancel-btn');
-    const modalSubmit = document.getElementById('modal-submit-btn');
-
-    if (modalClose) modalClose.addEventListener('click', () => this.closeFeedbackModal());
-    if (modalCancel) modalCancel.addEventListener('click', () => this.closeFeedbackModal());
-    if (modalSubmit) modalSubmit.addEventListener('click', () => this.submitFeedback());
-
-    document.querySelectorAll('.fb-action-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.fb-action-btn').forEach(b => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        this.selectedFeedbackAction = btn.getAttribute('data-action');
-      });
+    const detail = $('detail');
+    detail.addEventListener('click', (e) => {
+      if (e.target.closest('.back-btn')) this.closeDetail();
+      const rule = e.target.closest('[data-rule]');
+      if (rule) this.toggleSenderRule(rule.dataset.rule);
     });
+    detail.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.submitCorrection(e.target);
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => this.applyPreset(btn.dataset.preset));
+    });
+    $('simulator-form').addEventListener('submit', (e) => this.simulate(e));
+    $('sim-clear').addEventListener('click', () => {
+      $('sim-message-text').value = '';
+      this.resetTrace();
+    });
+
+    $('preferences-form').addEventListener('submit', (e) => this.savePreferences(e));
+    $('preferences-form').addEventListener('change', (e) => {
+      if (e.target.name) this.markPrefsDirty();
+    });
+    for (const kind of ['priority', 'muted']) {
+      $(`pref-${kind}-input`).addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        this.addTag(kind);
+      });
+      document.querySelector(`[data-add-tag="${kind}"]`).addEventListener('click', () => this.addTag(kind));
+      $(`${kind}-tags`).addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        this.tags[kind].splice(Number(btn.dataset.index), 1);
+        this.renderTags();
+        this.markPrefsDirty();
+        $(`pref-${kind}-input`).focus();
+      });
+    }
   }
 
-  switchTab(tabId) {
-    this.activeTab = tabId;
-    document.querySelectorAll('.nav-tab').forEach(tab => {
-      tab.classList.toggle('active', tab.getAttribute('data-tab') === tabId);
-    });
-    document.querySelectorAll('.tab-pane').forEach(pane => {
-      pane.classList.toggle('active', pane.id === `pane-${tabId}`);
-    });
-
-    if (tabId === 'digest') this.loadDigest();
-    if (tabId === 'scams') this.loadThreats();
-    if (tabId === 'analytics') this.loadStats();
+  // ── Views ──────────────────────────────────────────────────────────────────
+  viewFromHash() {
+    const name = window.location.hash.slice(1);
+    return Object.hasOwn(VIEWS, name) ? name : null;
   }
 
-  // ── WebSocket Connection Manager ───────────────────────────────────────────
-  initWebSocket() {
+  openView(name) {
+    if (name === this.view) return;
+    this.view = name;
+    const isList = ['live', 'digest', 'scams'].includes(name);
+    document.title = `${VIEWS[name]} · Sentinel`;
+    document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== (isList ? 'view-messages' : `view-${name}`); });
+    document.querySelectorAll('.nav-item').forEach(a => {
+      if (a.hash === `#${name}`) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    this.toggleMenu(false);
+
+    if (isList) {
+      $('live-tools').hidden = name !== 'live';
+      $('mark-all-read').hidden = true;
+      $('list-title').textContent = VIEWS[name];
+      $('list-lede').textContent = {
+        live: '',
+        digest: 'Messages that can wait, collected here until you read them.',
+        scams: 'Threats and spam kept away from you, apart from senders you muted yourself.',
+      }[name];
+      $('message-list').innerHTML = '<p class="state">Loading messages…</p>';
+      this.loadList(true);
+    }
+    if (name === 'live' || name === 'analytics') this.loadStats();
+    if (name === 'analytics') this.loadEngine();
+  }
+
+  toggleMenu(open = !$('sidebar').classList.contains('open')) {
+    $('sidebar').classList.toggle('open', open);
+    $('menu-btn').setAttribute('aria-expanded', open);
+  }
+
+  // ── Connection ─────────────────────────────────────────────────────────────
+  connect() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const wsUrl = `${protocol}//${host}/ws/feed`;
-
-    try {
-      this.ws = new WebSocket(wsUrl);
-
-      this.ws.onopen = () => {
-        this.updateStatusPill(true, "Live: Active Stream");
-        this.reconnectAttempts = 0;  // reset backoff on successful connect
-        if (this.reconnectTimer) {
-          clearTimeout(this.reconnectTimer);
-          this.reconnectTimer = null;
-        }
-      };
-
-      this.ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.event === 'new_decision') {
-            this.handleNewDecision(msg.data);
-          } else if (msg.event === 'feedback_received') {
-            this.loadStats();
-          }
-        } catch (e) {
-          console.debug('WS parse error:', e);
-        }
-      };
-
-      this.ws.onclose = () => {
-        this.reconnectAttempts++;
-        if (this.reconnectAttempts > this.maxReconnectAttempts) {
-          this.updateStatusPill(false, "Offline Mode — reload to retry");
-          return;  // Stop reconnecting after max attempts
-        }
-        const delay = Math.min(3000 * Math.pow(1.5, this.reconnectAttempts - 1), 30000);
-        this.updateStatusPill(false, `Reconnecting (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
-        this.reconnectTimer = setTimeout(() => this.initWebSocket(), delay);
-      };
-
-      this.ws.onerror = () => {
-        this.updateStatusPill(false, "Disconnected");
-      };
-    } catch (e) {
-      console.warn("WebSocket init failed:", e);
-      this.updateStatusPill(false, "Offline Mode");
-    }
-  }
-
-  updateStatusPill(online, text) {
-    const textEl = document.getElementById('ws-status-text');
-    const dot = document.querySelector('.pulse-dot');
-    if (textEl) textEl.textContent = text;
-    if (dot) dot.classList.toggle('disconnected', !online);
-  }
-
-  // ── Real-Time Decision Ingestion ───────────────────────────────────────────
-  handleNewDecision(item) {
-    // 1. Prepend to live stream
-    this.renderFeedCard(item, true);
-
-    // 2. Refresh KPI Counters
-    this.loadStats();
-
-    // 3. If digest, update badge
-    if (item.action === 'digest') {
-      const badge = document.getElementById('digest-badge-count');
-      if (badge) badge.textContent = parseInt(badge.textContent || '0') + 1;
-    }
-
-    // 4. If scam/threat, update badge and threat table
-    if (item.action === 'mute' && (item.message_type === 'scam' || item.message_type === 'spam' || item.guardrail_layer)) {
-      const badge = document.getElementById('scam-badge-count');
-      if (badge) badge.textContent = parseInt(badge.textContent || '0') + 1;
-    }
-  }
-
-  // ── History & Feed Rendering ───────────────────────────────────────────────
-  async loadHistory() {
-    try {
-      const res = await fetch('/api/history?limit=50');
-      if (!res.ok) return;
-      const data = await res.json();
-      const list = document.getElementById('live-feed-list');
-      const empty = document.getElementById('feed-empty-state');
-
-      if (!list) return;
-
-      if (!data.items || data.items.length === 0) {
-        if (empty) empty.style.display = 'flex';
-        return;
-      }
-
-      if (empty) empty.style.display = 'none';
-
-      // Clear existing feed cards except empty state
-      const cards = list.querySelectorAll('.feed-card');
-      cards.forEach(c => c.remove());
-
-      data.items.forEach(item => {
-        this.renderFeedCard(item, false);
-      });
-
-      this.applyFeedFilter();
-    } catch (e) {
-      console.warn("Error loading history:", e);
-    }
-  }
-
-  renderFeedCard(item, prepend = false) {
-    const list = document.getElementById('live-feed-list');
-    const empty = document.getElementById('feed-empty-state');
-    if (!list) return;
-
-    if (empty) empty.style.display = 'none';
-
-    const card = document.createElement('div');
-    card.className = `feed-card action-${item.action}`;
-    card.setAttribute('data-action', item.action);
-    card.id = `card-${item.message_id}`;
-
-    const senderDisplay = item.sender_name || item.sender_id || 'Direct Message';
-    const avatarLetter = senderDisplay.charAt(0).toUpperCase() || 'M';
-    const confPct = Math.round((item.confidence || 0.8) * 100);
-    const latency = item.latency_ms ? `${item.latency_ms}ms` : '< 2ms';
-
-    const guardrailBadge = item.guardrail_layer
-      ? `<span class="guardrail-pill" title="Security Intercept Layer">${this.escapeHtml(item.guardrail_layer)}</span>`
-      : '';
-
-    card.innerHTML = `
-      <div class="card-top-row">
-        <div class="sender-info">
-          <div class="sender-avatar">${this.escapeHtml(avatarLetter)}</div>
-          <div>
-            <div class="sender-name">${this.escapeHtml(senderDisplay)}</div>
-            <div class="sender-meta">${this.escapeHtml(item.conversation_type || 'personal')} • ${this.formatTimestamp(item.created_at)}</div>
-          </div>
-        </div>
-        <div class="badge-group">
-          <span class="action-tag ${item.action}">${item.action}</span>
-          <span class="type-tag">${this.escapeHtml(item.message_type || 'personal')}</span>
-          <span class="conf-tag">${confPct}% conf</span>
-          <span class="latency-tag">${latency}</span>
-        </div>
-      </div>
-      <div class="card-msg-text">${this.escapeHtml(item.raw_text || item.sanitized_text || '')}</div>
-      <div class="card-footer-row">
-        <div class="reason-box">
-          ${guardrailBadge}
-          <span>${this.escapeHtml(item.reason || '')}</span>
-        </div>
-        <button class="override-btn" data-id="${this.escapeHtml(item.message_id)}" data-text="${this.escapeHtml(item.raw_text || '')}">
-          Override Decision
-        </button>
-      </div>
-    `;
-
-    // Hook override button
-    const overrideBtn = card.querySelector('.override-btn');
-    if (overrideBtn) {
-      overrideBtn.addEventListener('click', () => {
-        this.openFeedbackModal(item.message_id, item.raw_text || '', item.action);
-      });
-    }
-
-    if (prepend && list.firstChild) {
-      list.insertBefore(card, list.firstChild);
-    } else {
-      list.appendChild(card);
-    }
-  }
-
-  applyFeedFilter() {
-    const cards = document.querySelectorAll('.feed-card');
-    cards.forEach(card => {
-      const cardAction = card.getAttribute('data-action');
-      if (this.currentFilter === 'all' || this.currentFilter === cardAction) {
-        card.style.display = 'flex';
-      } else {
-        card.style.display = 'none';
-      }
-    });
-  }
-
-  // ── Simulator Engine ───────────────────────────────────────────────────────
-  applyPreset(presetKey) {
-    const preset = this.presets[presetKey];
-    if (!preset) return;
-
-    document.getElementById('sim-sender-name').value = preset.sender_name;
-    document.getElementById('sim-sender-id').value = preset.sender_id;
-    document.getElementById('sim-conv-type').value = preset.conv_type;
-    document.getElementById('sim-media-type').value = preset.media_type;
-    document.getElementById('sim-message-text').value = preset.text;
-
-    this.resetPipelineSteps();
-    document.getElementById('sim-verdict-banner').style.display = 'none';
-  }
-
-  resetPipelineSteps() {
-    document.querySelectorAll('.pipeline-step').forEach(step => step.classList.remove('active-step'));
-    document.getElementById('prism-output').textContent = 'Awaiting message...';
-    document.getElementById('guardrails-output').textContent = 'L1 Prompt Injection & L2 Scam detection';
-    document.getElementById('llm-output').textContent = 'Context Assembly & Instructor Pydantic Validation';
-    document.getElementById('verdict-output').textContent = 'Confidence distribution calibration';
-  }
-
-  async handleSimulatorSubmit(e) {
-    e.preventDefault();
-
-    const senderName = document.getElementById('sim-sender-name').value;
-    const senderId = document.getElementById('sim-sender-id').value;
-    const convType = document.getElementById('sim-conv-type').value;
-    const mediaType = document.getElementById('sim-media-type').value;
-    const messageText = document.getElementById('sim-message-text').value.trim();
-
-    if (!messageText) return;
-
-    const routeBtn = document.getElementById('btn-simulate-route');
-    routeBtn.disabled = true;
-    routeBtn.innerHTML = '<span>Evaluating...</span>';
-
-    // Step 1: PRISM Visualizer
-    const step1 = document.getElementById('step-prism');
-    step1.classList.add('active-step');
-    document.getElementById('prism-output').textContent = 'Running local PII token sanitization & redaction...';
-
-    const payload = {
-      message_id: `sim_${Date.now()}`,
-      sender_name: senderName,
-      sender_id: senderId,
-      conversation_type: convType,
-      media_type: mediaType,
-      message_text: messageText,
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws/feed`);
+    ws.onopen = () => {
+      this.setConnection('online', 'Connected');
+      if (this.reconnectAttempts > 0) this.refresh();  // catch up on anything missed
+      this.reconnectAttempts = 0;
     };
-
-    try {
-      const res = await fetch('/api/route', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await res.json();
-
-      // Step 1 Finish
-      document.getElementById('prism-output').textContent = `Sanitized: "${data.sanitized_text || data.raw_text}"`;
-
-      // Step 2: Guardrails
-      const step2 = document.getElementById('step-guardrails');
-      step2.classList.add('active-step');
-      if (data.guardrail_layer) {
-        document.getElementById('guardrails-output').textContent = `⚡ Intercepted by Guardrail: ${data.guardrail_layer}`;
-      } else {
-        document.getElementById('guardrails-output').textContent = '✓ Passed ML Guardrails (Safe from injection / phishing)';
+    ws.onmessage = (event) => {
+      const { event: name } = JSON.parse(event.data);
+      if (name !== 'new_decision' && name !== 'feedback_received') return;
+      clearTimeout(this.refreshTimer);  // batches arrive as a burst
+      this.refreshTimer = setTimeout(() => this.refresh(), 100);
+    };
+    ws.onclose = () => {
+      this.reconnectAttempts++;
+      if (this.reconnectAttempts > this.maxReconnectAttempts) {
+        this.setConnection('offline', 'Offline. Reload to reconnect');
+        return;
       }
+      this.setConnection('offline', `Reconnecting (${this.reconnectAttempts} of ${this.maxReconnectAttempts})…`);
+      setTimeout(() => this.connect(), Math.min(3000 * 1.5 ** (this.reconnectAttempts - 1), 30000));
+    };
+  }
 
-      // Step 3: LLM
-      const step3 = document.getElementById('step-llm');
-      step3.classList.add('active-step');
-      document.getElementById('llm-output').textContent = `Action: ${data.action} | Type: ${data.message_type} | Evidence: ${data.evidence_message_ids || 'none'}`;
+  setConnection(state, text) {
+    $('ws-dot').className = `status-dot ${state}`;
+    $('ws-status-text').textContent = text;
+  }
 
-      // Step 4: Final Verdict
-      const step4 = document.getElementById('step-verdict');
-      step4.classList.add('active-step');
-      document.getElementById('verdict-output').textContent = `Calibrated confidence: ${Math.round(data.confidence * 100)}% | Latency: ${data.latency_ms}ms`;
+  refresh() {
+    this.loadStats();
+    this.loadBadges();
+    if (['live', 'digest', 'scams'].includes(this.view)) this.loadList(false);
+  }
 
-      // Show Verdict Banner
-      const banner = document.getElementById('sim-verdict-banner');
-      banner.style.display = 'flex';
+  // ── Message list ───────────────────────────────────────────────────────────
+  // reset: the user changed what they are looking at, so the selection may move.
+  // Background refreshes leave the open message, and any half-written correction, alone.
+  async loadList(reset) {
+    const request = ++this.listRequest;
+    const view = this.view;
+    const search = $('search').value.trim();
+    const url = {
+      live: `/api/history?limit=50&action=${this.filter}&search=${encodeURIComponent(search)}`,
+      digest: '/api/digest',
+      scams: '/api/history?limit=200&action=mute',
+    }[view];
 
-      const actionBadge = document.getElementById('sim-action-badge');
-      actionBadge.textContent = data.action.toUpperCase();
-      actionBadge.className = `action-tag ${data.action}`;
-
-      document.getElementById('sim-type-badge').textContent = data.message_type;
-      document.getElementById('sim-conf-badge').textContent = `${Math.round(data.confidence * 100)}% Confidence`;
-      document.getElementById('sim-latency-badge').textContent = `${data.latency_ms}ms`;
-      document.getElementById('sim-verdict-reason').textContent = data.reason;
-      document.getElementById('sim-verdict-evidence').textContent = `Evidence IDs: ${data.evidence_message_ids || 'none'}`;
-
+    let data;
+    try {
+      data = await getJson(url);
     } catch (err) {
-      alert(`Simulation failed: ${err.message}`);
+      if (request !== this.listRequest) return;
+      $('message-list').innerHTML = `<div class="state"><h2>Messages didn’t load</h2><p>${esc(words(err.message))}. Check that the server is running.</p><button type="button" class="btn" data-retry>Try again</button></div>`;
+      return;
+    }
+    if (request !== this.listRequest) return;  // a newer request replaced this one
+
+    this.items = data.items;
+    if (view === 'scams') {
+      // shortcut: covers the latest 200 muted messages, page through /api/history if logs outgrow that
+      this.items = data.items.filter(i => isThreat(i) || i.message_type === 'spam' || i.guardrail_layer);
+      data.total = this.items.length;
+    }
+    if (view === 'digest') $('mark-all-read').hidden = !this.items.length;
+    if (reset) {
+      this.selected = null;
+      $('view-messages').classList.remove('detail-open');
+    }
+    if (!this.selected && this.items.length && WIDE.matches) this.selected = this.groups()[0].items[0];
+    this.renderList(data.total ?? this.items.length, search);
+    if (reset || !$('detail').hasChildNodes() || $('detail').dataset.id !== (this.selected?.message_id || '')) this.renderDetail();
+  }
+
+  groups() {
+    const groups = new Map();
+    const add = (title, item) => groups.set(title, [...(groups.get(title) || []), item]);
+    if (this.view === 'scams') {
+      const order = ['Scams and injections', 'Other spam', 'Senders you muted'];
+      order.forEach(t => groups.set(t, []));
+      this.items.forEach(i => {
+        if (isThreat(i)) add(order[0], i);
+        else if (i.guardrail_layer === 'USER_PREFERENCE_MUTE') add(order[2], i);
+        else add(order[1], i);
+      });
+    } else {
+      this.items.forEach(i => add(dayLabel(i.created_at), i));
+    }
+    return [...groups].filter(([, items]) => items.length).map(([title, items]) => ({ title, items }));
+  }
+
+  renderList(total, search) {
+    const list = $('message-list');
+    if (!this.items.length) {
+      list.innerHTML = this.emptyState(search);
+      return;
+    }
+    const focusedId = document.activeElement?.closest('#message-list .row')?.dataset.id;
+    const groups = this.groups();
+    const ids = groups.flatMap(g => g.items.map(i => i.message_id));
+    const tabStop = ids.includes(this.selected?.message_id) ? this.selected.message_id : ids[0];
+
+    list.innerHTML = groups.map(g => `
+      <h2 class="group-title">${esc(g.title)}${this.view === 'scams' ? ` <span class="num">${g.items.length}</span>` : ''}</h2>
+      <ul class="rows">${g.items.map(i => this.rowHtml(i, i.message_id === tabStop)).join('')}</ul>`).join('')
+      + (total > this.items.length ? `<p class="meta list-note">Showing the latest ${this.items.length} of ${total}. Search to find older messages.</p>` : '');
+
+    if (focusedId) [...list.querySelectorAll('.row')].find(r => r.dataset.id === focusedId)?.focus({ preventScroll: true });
+  }
+
+  rowHtml(item, isTabStop) {
+    const current = item.message_id === this.selected?.message_id;
+    const layer = LAYERS[item.guardrail_layer];
+    return `<li>
+      <button type="button" class="row ${tone(item)}" data-id="${esc(item.message_id)}" tabindex="${isTabStop ? 0 : -1}"${current ? ' aria-current="true"' : ''}>
+        ${icon(tone(item), decisionLabel(item))}
+        <span>${esc(senderName(item))}</span>
+        <span class="row-text">${esc(messageText(item))}</span>
+        <span class="row-tag">${esc(layer ? layer.short : words(item.message_type))}</span>
+        <span class="row-time">${esc(this.view === 'scams' ? dateShort(item.created_at) : timeShort(item.created_at))}</span>
+      </button>
+      ${this.view === 'digest' ? `<button type="button" class="btn icon-btn read-btn" data-read="${esc(item.message_id)}" aria-label="Mark message from ${esc(senderName(item))} as read" title="Mark as read">${icon('check')}</button>` : ''}
+    </li>`;
+  }
+
+  emptyState(search) {
+    if (this.view === 'digest') return '<div class="state"><h2>Nothing waiting</h2><p>Messages that aren’t urgent will collect here.</p></div>';
+    if (this.view === 'scams') return '<div class="state"><h2>Nothing muted yet</h2><p>Scams, spam and senders you mute will be listed here.</p></div>';
+    if (search) return `<div class="state"><h2>No matches for “${esc(search)}”</h2><p>Search covers message text, reasons and senders${this.filter === 'all' ? '' : ', within the decision you filtered by'}.</p></div>`;
+    if (this.filter !== 'all') return '<div class="state"><h2>No messages with this decision</h2></div>';
+    return '<div class="state"><h2>No messages yet</h2><p>Messages appear here as they are routed. Send a test one to see how it works.</p><a class="btn" href="#simulator">Open the simulator</a></div>';
+  }
+
+  async markRead(id) {
+    const rows = [...document.querySelectorAll('[data-read]')];
+    const index = rows.findIndex(b => b.dataset.read === id);
+    try {
+      await getJson('/api/digest/read', { method: 'POST', body: id ? [id] : undefined });
+    } catch (err) {
+      $('list-lede').textContent = `Couldn’t mark as read: ${err.message}. Try again.`;
+      return;
+    }
+    if (!id || this.selected?.message_id === id) this.selected = null;
+    await this.loadList(false);
+    this.loadBadges();
+    // Keep keyboard users in place now that the row they were on is gone
+    const left = document.querySelectorAll('[data-read]');
+    (left[Math.min(Math.max(index, 0), left.length - 1)] || $('main')).focus();
+  }
+
+  async loadBadges() {
+    try {
+      const [digest, muted] = await Promise.all([getJson('/api/digest'), getJson('/api/history?limit=200&action=mute')]);
+      $('digest-count').textContent = digest.count || '';
+      $('scam-count').textContent = muted.items.filter(isThreat).length || '';
+    } catch (err) {
+      console.warn('Could not load counts:', err);
+    }
+  }
+
+  // ── Detail panel ───────────────────────────────────────────────────────────
+  select(item, open) {
+    this.selected = item;
+    document.querySelectorAll('.row').forEach(r => {
+      const current = r.dataset.id === item.message_id;
+      r.tabIndex = current ? 0 : -1;
+      if (current) r.setAttribute('aria-current', 'true');
+      else r.removeAttribute('aria-current');
+    });
+    this.renderDetail();
+    if (open && !WIDE.matches) {
+      $('view-messages').classList.add('detail-open');
+      window.scrollTo(0, 0);
+      $('detail').focus({ preventScroll: true });
+    }
+  }
+
+  closeDetail() {
+    $('view-messages').classList.remove('detail-open');
+    [...document.querySelectorAll('.row')].find(r => r.dataset.id === this.selected?.message_id)?.focus();
+  }
+
+  renderDetail(status = '') {
+    const panel = $('detail');
+    const item = this.selected;
+    panel.dataset.id = item?.message_id || '';
+    panel.scrollTop = 0;
+    if (!item) {
+      panel.innerHTML = '<p class="state">Select a message to see why it was routed that way.</p>';
+      return;
+    }
+    const layer = LAYERS[item.guardrail_layer];
+    const evidence = item.evidence_message_ids && item.evidence_message_ids !== 'none' ? item.evidence_message_ids : '';
+    const redacted = item.sanitized_text && item.sanitized_text !== item.raw_text ? item.sanitized_text : '';
+    const facts = [
+      ['Type', words(item.message_type)],
+      ['Confidence', `${Math.round(item.confidence * 100)}%`],
+      item.guardrail_layer && ['Settled by', layer ? layer.long : item.guardrail_layer],
+      ['Conversation', words(item.conversation_type || 'personal') + (item.media_type ? `, ${item.media_type}` : '')],
+      ['Received', dateFull(item.created_at)],
+      ['Decided in', duration(item.latency_ms)],
+      ['Evidence', evidence || 'No earlier messages used'],
+    ].filter(Boolean);
+
+    panel.innerHTML = `
+      <button type="button" class="btn back-btn">${icon('back')}Back to messages</button>
+      <h2>${esc(senderName(item))}</h2>
+      ${item.sender_id && item.sender_name ? `<p class="meta">${esc(item.sender_id)}</p>` : ''}
+      <p class="verdict ${tone(item)}">${icon(tone(item))}${decisionLabel(item)}</p>
+      <p class="reason">${esc(item.reason)}</p>
+      <section><h3>Message</h3><p class="message-text">${esc(messageText(item))}</p></section>
+      ${redacted ? `<section><h3>With personal details redacted</h3><p class="message-text">${markTokens(redacted)}</p></section>` : ''}
+      <section><h3>Details</h3><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>
+      ${senderKey(item) ? `<section><h3>This sender</h3>
+        <div class="button-row">
+          <button type="button" class="btn small" data-rule="priority">Always notify</button>
+          <button type="button" class="btn small" data-rule="muted">Always mute</button>
+        </div>
+        <p class="feedback-status" id="rule-status" role="status"></p></section>` : ''}
+      <section><h3 id="correct-title">Wrong decision?</h3>
+        <form aria-labelledby="correct-title" autocomplete="off">
+          <div class="options">${['notify', 'digest', 'mute'].filter(a => a !== item.action).map(a => `
+            <label class="option"><input type="radio" name="action" value="${a}"><span><b>${words(a)}</b>${CORRECTIONS[a]}</span></label>`).join('')}
+          </div>
+          <div class="field"><label for="correction-note">Note, optional</label><input type="text" id="correction-note" name="note" placeholder="My manager, always urgent"></div>
+          <button type="submit" class="btn">Send correction</button>
+          <p class="feedback-status" id="correction-status" role="status">${esc(status)}</p>
+        </form></section>`;
+    this.renderSenderRules();
+  }
+
+  renderSenderRules() {
+    if (!this.selected) return;
+    const key = senderKey(this.selected);
+    document.querySelectorAll('[data-rule]').forEach(b => b.setAttribute('aria-pressed', (this.prefs[RULE_FIELDS[b.dataset.rule]] || []).includes(key)));
+  }
+
+  async toggleSenderRule(kind) {
+    const item = this.selected;
+    const key = senderKey(item);
+    const other = kind === 'priority' ? 'muted' : 'priority';
+    const buttons = document.querySelectorAll('[data-rule]');
+    buttons.forEach(b => { b.disabled = true; });
+    let text;
+    let failed = false;
+    try {
+      // Start from the saved rules: corrections can change them on the server
+      const saved = await getJson('/api/preferences');
+      const adding = !saved[RULE_FIELDS[kind]].includes(key);
+      const apply = (tags, k) => {
+        const rest = tags.filter(t => t !== key);
+        return adding && k === kind ? [...rest, key] : rest;
+      };
+      const change = (lists) => ({
+        [kind]: apply(lists[kind], kind),
+        [other]: adding ? apply(lists[other], other) : lists[other],
+      });
+      const next = change({ priority: saved.priority_contacts, muted: saved.muted_senders });
+      const res = await getJson('/api/preferences', {
+        method: 'PUT',
+        body: { ...saved, priority_contacts: next.priority, muted_senders: next.muted },
+      });
+      this.prefs = res.preferences;
+      this.tags = change(this.tags);  // keeps unsaved edits in the Preferences form
+      this.renderTags();
+      const rule = kind === 'priority' ? 'Always notify' : 'Always mute';
+      text = adding ? `${rule} is on for ${key}. It applies to new messages.` : `${rule} is off for ${key}.`;
+    } catch (err) {
+      failed = true;
+      text = `The rule wasn’t saved: ${err.message}. Try again.`;
+    }
+    buttons.forEach(b => { b.disabled = false; });
+    this.renderSenderRules();
+    if (this.selected?.message_id !== item.message_id) return;
+    document.querySelector(`[data-rule="${kind}"]`)?.focus();
+    $('rule-status').textContent = text;
+    $('rule-status').classList.toggle('error', failed);
+  }
+
+  async submitCorrection(form) {
+    const item = this.selected;
+    const action = form.elements.action.value;
+    const status = $('correction-status');
+    status.classList.toggle('error', !action);
+    if (!action) {
+      status.textContent = 'Choose what should have happened first.';
+      form.querySelector('input[type="radio"]').focus();
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await getJson('/api/feedback', {
+        method: 'POST',
+        body: {
+          message_id: item.message_id,
+          original_action: item.action,
+          corrected_action: action,
+          original_type: item.message_type,
+          user_comment: form.elements.note.value,
+        },
+      });
+    } catch (err) {
+      button.disabled = false;
+      status.classList.add('error');
+      status.textContent = `The correction wasn’t sent: ${err.message}. Try again.`;
+      return;
+    }
+    item.action = action;
+    if (this.selected === item) {
+      this.renderDetail(`Changed to ${words(action).toLowerCase()}. The reason above is from the original decision.`);
+      $('correction-status').scrollIntoView({ block: 'nearest' });
+    }
+    this.refresh();
+    this.loadPreferences();  // repeated corrections can add sender rules
+  }
+
+  // ── Simulator ──────────────────────────────────────────────────────────────
+  applyPreset(key) {
+    const preset = this.presets[key];
+    $('sim-sender-name').value = preset.sender_name;
+    $('sim-sender-id').value = preset.sender_id;
+    $('sim-conv-type').value = preset.conv_type;
+    $('sim-media-type').value = preset.media_type;
+    $('sim-message-text').value = preset.text;
+    this.resetTrace();
+  }
+
+  resetTrace() {
+    this.setTrace(false, {
+      prism: 'Phone numbers, emails, amounts and ID numbers are replaced with tokens.',
+      guardrails: 'Looks for scam wording, phishing links and attempts to instruct the router.',
+      llm: 'Weighs the sender, history and urgency.',
+      verdict: 'Adjusts how sure the decision is.',
+    });
+    $('sim-verdict').innerHTML = '';
+    $('sim-error').textContent = '';
+  }
+
+  setTrace(done, steps) {
+    for (const [name, text] of Object.entries(steps)) {
+      $(`trace-${name}`).textContent = text;
+      $(`trace-${name}`).closest('li').classList.toggle('done', done);
+    }
+  }
+
+  async simulate(e) {
+    e.preventDefault();
+    const text = $('sim-message-text').value.trim();
+    this.resetTrace();
+    if (!text) {
+      $('sim-error').textContent = 'Write a message to route first.';
+      $('sim-message-text').focus();
+      return;
+    }
+    const button = $('sim-submit');
+    button.disabled = true;
+    button.textContent = 'Routing…';
+    try {
+      const d = await getJson('/api/route', {
+        method: 'POST',
+        body: {
+          message_id: `sim_${Date.now()}`,
+          sender_name: $('sim-sender-name').value.trim(),
+          sender_id: $('sim-sender-id').value.trim(),
+          conversation_type: $('sim-conv-type').value,
+          media_type: $('sim-media-type').value,
+          message_text: text,
+        },
+      });
+      const layer = LAYERS[d.guardrail_layer];
+      const mutedByUser = d.guardrail_layer === 'USER_PREFERENCE_MUTE';
+      const caught = /^L\d_/.test(d.guardrail_layer);
+      const decided = `${words(d.action)}, as ${words(d.message_type).toLowerCase()}.`;
+      this.setTrace(true, mutedByUser ? {
+        prism: 'Skipped. This sender is on your mute list, so the message never left the first check.',
+        guardrails: 'Skipped.',
+        llm: 'Muted by your rule.',
+        verdict: `${Math.round(d.confidence * 100)}% confidence, fixed for your own rules.`,
+      } : {
+        prism: d.sanitized_text === d.raw_text ? 'No personal details found.' : d.sanitized_text,
+        guardrails: caught ? `Caught: ${layer ? layer.long : d.guardrail_layer}.` : 'No match.',
+        llm: caught ? `Not needed. The safety check decided: ${decided}` : layer ? `${decided} ${layer.long}.` : decided,
+        verdict: `${Math.round(d.confidence * 100)}% confidence.`,
+      });
+      $('sim-verdict').innerHTML = `
+        <p class="verdict ${tone(d)}">${icon(tone(d))}${decisionLabel(d)}</p>
+        <p class="reason">${esc(d.reason)}</p>
+        <p class="meta">Decided in ${duration(d.latency_ms)}</p>`;
+    } catch (err) {
+      $('sim-error').textContent = `The message wasn’t routed: ${err.message}. Try again.`;
     } finally {
-      routeBtn.disabled = false;
-      routeBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Route Notification</span>';
+      button.disabled = false;
+      button.textContent = 'Route message';
     }
   }
 
-  // ── Digest Tray ────────────────────────────────────────────────────────────
-  async loadDigest() {
-    try {
-      const res = await fetch('/api/digest');
-      if (!res.ok) return;
-      const data = await res.json();
-      const container = document.getElementById('digest-items-list');
-      const empty = document.getElementById('digest-empty-state');
-
-      if (!container) return;
-
-      const badge = document.getElementById('digest-badge-count');
-      if (badge) badge.textContent = data.count || 0;
-
-      if (!data.items || data.items.length === 0) {
-        if (empty) empty.style.display = 'flex';
-        // Remove cards
-        container.querySelectorAll('.digest-card').forEach(c => c.remove());
-        return;
-      }
-
-      if (empty) empty.style.display = 'none';
-
-      // Clear existing cards
-      container.querySelectorAll('.digest-card').forEach(c => c.remove());
-
-      data.items.forEach(item => {
-        const card = document.createElement('div');
-        card.className = 'digest-card';
-        card.innerHTML = `
-          <div class="card-top-row">
-            <span class="digest-sender">${this.escapeHtml(item.sender_name || item.sender_id || 'Sender')}</span>
-            <span class="type-tag">${this.escapeHtml(item.message_type || 'digest')}</span>
-          </div>
-          <div class="card-msg-text">${this.escapeHtml(item.raw_text || '')}</div>
-          <div class="card-footer-row">
-            <span class="sender-meta">${this.formatTimestamp(item.created_at)}</span>
-            <span class="conf-tag">${Math.round(item.confidence * 100)}% conf</span>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-    } catch (e) {
-      console.warn("Error loading digest:", e);
-    }
-  }
-
-  async markAllDigestRead() {
-    try {
-      const res = await fetch('/api/digest/read', { method: 'POST' });
-      if (res.ok) {
-        this.loadDigest();
-      }
-    } catch (e) {
-      console.warn("Error marking digest read:", e);
-    }
-  }
-
-  // ── Scam Shield View ───────────────────────────────────────────────────────
-  async loadThreats() {
-    try {
-      const res = await fetch('/api/history?limit=100');
-      if (!res.ok) return;
-      const data = await res.json();
-      const tbody = document.getElementById('threat-log-tbody');
-      if (!tbody) return;
-
-      tbody.innerHTML = '';
-
-      const threats = data.items.filter(item =>
-        item.action === 'mute' && (item.message_type === 'scam' || item.message_type === 'spam' || item.guardrail_layer)
-      );
-
-      const badge = document.getElementById('scam-badge-count');
-      if (badge) badge.textContent = threats.length;
-
-      if (threats.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-muted);">No security threats intercepted yet.</td></tr>`;
-        return;
-      }
-
-      threats.forEach(t => {
-        const row = document.createElement('tr');
-        row.className = 'threat-row';
-        row.innerHTML = `
-          <td>${this.formatTimestamp(t.created_at)}</td>
-          <td><span class="action-tag mute">${this.escapeHtml(t.message_type)}</span></td>
-          <td>${this.escapeHtml(t.sender_name || t.sender_id || 'Unknown')}</td>
-          <td style="max-width: 320px; word-break: break-word;">${this.escapeHtml(t.raw_text)}</td>
-          <td><span class="guardrail-pill">${this.escapeHtml(t.guardrail_layer || 'L4_SAFETY_OVERRIDE')}</span></td>
-          <td><span class="type-tag" style="color: var(--mute-color);">MUTED & SHIELDED</span></td>
-        `;
-        tbody.appendChild(row);
-      });
-    } catch (e) {
-      console.warn("Error loading threats:", e);
-    }
-  }
-
-  // ── Analytics & Telemetry ──────────────────────────────────────────────────
+  // ── Counts and analytics ───────────────────────────────────────────────────
   async loadStats() {
+    let data;
     try {
-      const res = await fetch('/api/stats');
-      if (!res.ok) return;
-      const data = await res.json();
+      data = await getJson('/api/stats');
+    } catch (err) {
+      console.warn('Could not load stats:', err);
+      return;
+    }
+    const db = data.database_stats;
+    const total = db.total_routed;
+    const actions = ['notify', 'digest', 'mute'].map(a => ({ name: a, count: db[`${a}_count`] }));
 
-      const db = data.database_stats || {};
-      const total = db.total_routed || 0;
-      const notify = db.notify_count || 0;
-      const digest = db.digest_count || 0;
-      const mute = db.mute_count || 0;
-      const scams = db.scams_blocked || 0;
-      const latency = db.avg_latency_ms ? `${db.avg_latency_ms}ms` : '0ms';
+    $('uptime-text').textContent = `Up ${uptime(data.uptime_seconds)}`;
+    $('count-all').textContent = total;
+    actions.forEach(a => { $(`count-${a.name}`).textContent = a.count; });
+    $('live-split').innerHTML = actions.filter(a => a.count).map(a => `<i class="${a.name}" style="flex:${a.count}"></i>`).join('');
 
-      // Update Ribbon Cards
-      document.getElementById('stat-total-routed').textContent = total;
-      document.getElementById('stat-notify-count').textContent = notify;
-      document.getElementById('stat-digest-count').textContent = digest;
-      document.getElementById('stat-mute-count').textContent = mute;
-      document.getElementById('stat-avg-latency').textContent = latency;
+    if (this.view === 'live') {
+      $('list-title').textContent = total
+        ? `${db.notify_count} of ${total} ${total === 1 ? 'message' : 'messages'} interrupted you`
+        : 'Live';
+      $('list-lede').textContent = total ? `Decisions take ${duration(db.avg_latency_ms)} on average.` : '';
+    }
 
-      if (total > 0) {
-        document.getElementById('stat-notify-pct').textContent = `${Math.round((notify / total) * 100)}% of total volume`;
-        document.getElementById('stat-digest-pct').textContent = `${Math.round((digest / total) * 100)}% batched safely`;
-      }
-      document.getElementById('stat-scams-count').textContent = `${scams} phishing / scams caught`;
+    $('analytics-lede').textContent = total
+      ? `${total} ${total === 1 ? 'message' : 'messages'} routed, ${duration(db.avg_latency_ms)} per decision on average.`
+      : 'No messages routed yet.';
+    $('bars-actions').innerHTML = barsHtml(actions.map(a => ({ label: words(a.name), count: a.count, tone: a.name })), total);
 
-      // Update Uptime
-      const uptimeSec = data.uptime_seconds || 0;
-      const uptimeText = uptimeSec > 60 ? `${Math.floor(uptimeSec / 60)}m ${Math.floor(uptimeSec % 60)}s` : `${Math.floor(uptimeSec)}s`;
-      const uptimeBadge = document.getElementById('uptime-text');
-      if (uptimeBadge) uptimeBadge.textContent = `Uptime: ${uptimeText}`;
+    const settled = new Map();
+    Object.entries(db.guardrail_breakdown).forEach(([key, count]) => {
+      const label = LAYERS[key]?.short || key;
+      const entry = settled.get(label) || { label, count: 0, tone: /^L\d_/.test(key) ? 'threat' : '' };
+      entry.count += count;
+      settled.set(label, entry);
+    });
+    const ranked = [...settled.values()].sort((a, b) => b.count - a.count);
+    $('bars-guardrails').innerHTML = ranked.length ? barsHtml(ranked, total) : '<p class="meta">None yet. Every decision came from the model.</p>';
+  }
 
-      // Update Specs Card
-      if (data.config) {
-        const providerEl = document.getElementById('spec-llm-provider');
-        const modelEl = document.getElementById('spec-llm-model');
-        if (providerEl) providerEl.textContent = data.config.llm_provider.toUpperCase();
-        if (modelEl) modelEl.textContent = data.config.llm_model;
-      }
-
-      // Update Charts
-      this.updateCharts(db);
-
-    } catch (e) {
-      console.warn("Error loading stats:", e);
+  async loadEngine() {
+    try {
+      const [{ config }, { components }] = await Promise.all([getJson('/api/stats'), getJson('/api/health')]);
+      const specs = [
+        ['Provider', config.llm_provider],
+        ['Model', components.llm_provider === 'FallbackProvider' ? 'None, using offline rules' : config.llm_model],
+        ['Personal detail redaction', config.prism_enabled ? 'On' : 'Off'],
+        ['Scam classifier', components.ml_guardrail ? 'Loaded' : 'Not loaded, using pattern rules'],
+        ['Image text (Tesseract)', components.tesseract_ocr ? 'Available' : 'Not installed'],
+        ['Voice notes (Whisper)', components.whisper_asr ? 'Loaded' : 'Not loaded'],
+      ];
+      $('engine-specs').innerHTML = specs.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+    } catch (err) {
+      $('engine-specs').innerHTML = `<div><dt>Status</dt><dd class="error">Couldn’t load: ${esc(err.message)}</dd></div>`;
     }
   }
 
-  initCharts() {
-    // Action Distribution Chart (Doughnut)
-    const actionCtx = document.getElementById('chart-action-dist');
-    if (actionCtx) {
-      this.actionChart = new Chart(actionCtx, {
-        type: 'doughnut',
-        data: {
-          labels: ['Notify (Instant)', 'Digest (Batched)', 'Mute (Suppressed)'],
-          datasets: [{
-            data: [1, 1, 1],
-            backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
-            borderWidth: 0,
-            hoverOffset: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: 'bottom',
-              labels: { color: '#94a3b8', font: { family: 'Inter', size: 12 } }
-            }
-          }
-        }
-      });
-    }
-
-    // Guardrail Breakdown Chart (Bar)
-    const guardCtx = document.getElementById('chart-guardrail-dist');
-    if (guardCtx) {
-      this.guardrailChart = new Chart(guardCtx, {
-        type: 'bar',
-        data: {
-          labels: ['L1 Prompt Injection', 'L2 Scam ML', 'Regex Fallback', 'User Mute'],
-          datasets: [{
-            label: 'Interceptions',
-            data: [0, 0, 0, 0],
-            backgroundColor: ['#6366f1', '#f43f5e', '#ec4899', '#8b5cf6'],
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false }
-          },
-          scales: {
-            x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
-            y: { ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.05)' } }
-          }
-        }
-      });
-    }
-  }
-
-  updateCharts(db) {
-    if (this.actionChart) {
-      const notify = db.notify_count || 0;
-      const digest = db.digest_count || 0;
-      const mute = db.mute_count || 0;
-      this.actionChart.data.datasets[0].data = [notify, digest, mute];
-      this.actionChart.update();
-    }
-
-    if (this.guardrailChart && db.guardrail_breakdown) {
-      const breakdown = db.guardrail_breakdown;
-      const l1 = (breakdown.L1_ML_PROMPT_INJECTION || 0) + (breakdown.L1_REGEX_PROMPT_INJECTION || 0);
-      const l2 = (breakdown.L2_ML_SCAM || 0) + (breakdown.L2_REGEX_SCAM || 0);
-      const domains = breakdown.L2_PHISHING_DOMAIN || 0;
-      const userMute = breakdown.USER_PREFERENCE_MUTE || 0;
-
-      this.guardrailChart.data.datasets[0].data = [l1, l2, domains, userMute];
-      this.guardrailChart.update();
-    }
-  }
-
-  // ── Preferences Management ─────────────────────────────────────────────────
+  // ── Preferences ────────────────────────────────────────────────────────────
   async loadPreferences() {
     try {
-      const res = await fetch('/api/preferences');
-      if (!res.ok) return;
-      const prefs = await res.json();
-
-      const dndToggle = document.getElementById('pref-dnd-enabled');
-      const dndStart = document.getElementById('pref-dnd-start');
-      const dndEnd = document.getElementById('pref-dnd-end');
-
-      if (dndToggle) dndToggle.checked = prefs.dnd_enabled || false;
-      if (dndStart) dndStart.value = prefs.dnd_start || '22:00';
-      if (dndEnd) dndEnd.value = prefs.dnd_end || '07:00';
-
-      this.priorityTags = prefs.priority_contacts || [];
-      this.renderTags('priority-tag-list', this.priorityTags, (tag) => {
-        this.priorityTags = this.priorityTags.filter(t => t !== tag);
-        this.renderTags('priority-tag-list', this.priorityTags);
-      });
-
-      this.mutedTags = prefs.muted_senders || [];
-      this.renderTags('muted-tag-list', this.mutedTags, (tag) => {
-        this.mutedTags = this.mutedTags.filter(t => t !== tag);
-        this.renderTags('muted-tag-list', this.mutedTags);
-      });
-
-      // Sensitivity
-      const sensRadios = document.querySelectorAll('input[name="pref_sensitivity"]');
-      sensRadios.forEach(r => {
-        r.checked = r.value === (prefs.sensitivity || 'standard');
-      });
-
-    } catch (e) {
-      console.warn("Error loading preferences:", e);
-    }
-  }
-
-  renderTags(containerId, tags, onRemove) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-    container.innerHTML = '';
-
-    tags.forEach(tag => {
-      const el = document.createElement('span');
-      el.className = 'user-tag';
-      el.innerHTML = `${this.escapeHtml(tag)} <span class="remove-tag">&times;</span>`;
-      const removeBtn = el.querySelector('.remove-tag');
-      if (removeBtn && onRemove) {
-        removeBtn.addEventListener('click', () => onRemove(tag));
-      }
-      container.appendChild(el);
-    });
-  }
-
-  async handleSavePreferences(e) {
-    e.preventDefault();
-
-    const dndEnabled = document.getElementById('pref-dnd-enabled').checked;
-    const dndStart = document.getElementById('pref-dnd-start').value;
-    const dndEnd = document.getElementById('pref-dnd-end').value;
-    const sensitivity = document.querySelector('input[name="pref_sensitivity"]:checked')?.value || 'standard';
-
-    const payload = {
-      user_id: 'user_primary',
-      dnd_enabled: dndEnabled,
-      dnd_start: dndStart,
-      dnd_end: dndEnd,
-      priority_contacts: this.priorityTags,
-      muted_senders: this.mutedTags,
-      sensitivity: sensitivity,
-      digest_schedule: '3x_daily'
-    };
-
-    const statusEl = document.getElementById('pref-save-status');
-
-    try {
-      const res = await fetch('/api/preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      if (res.ok) {
-        if (statusEl) {
-          statusEl.textContent = '✓ Saved successfully!';
-          setTimeout(() => statusEl.textContent = '', 3000);
-        }
-      }
+      this.prefs = await getJson('/api/preferences');
     } catch (err) {
-      alert(`Failed to save preferences: ${err.message}`);
+      this.setPrefStatus(`Your preferences didn’t load: ${err.message}. Reload before making changes.`, true);
+      return;
+    }
+    this.renderSenderRules();
+    if (this.prefsDirty) return;  // don't overwrite edits in progress
+    const p = this.prefs;
+    $('pref-dnd-enabled').checked = p.dnd_enabled;
+    $('pref-dnd-start').value = p.dnd_start;
+    $('pref-dnd-end').value = p.dnd_end;
+    document.querySelectorAll('input[name="pref_sensitivity"]').forEach(r => { r.checked = r.value === p.sensitivity; });
+    this.tags = { priority: [...p.priority_contacts], muted: [...p.muted_senders] };
+    this.renderTags();
+  }
+
+  addTag(kind) {
+    const input = $(`pref-${kind}-input`);
+    const value = input.value.trim();
+    input.value = '';
+    if (!value || this.tags[kind].includes(value)) return;
+    this.tags[kind].push(value);
+    this.renderTags();
+    this.markPrefsDirty();
+  }
+
+  renderTags() {
+    for (const kind of ['priority', 'muted']) {
+      $(`${kind}-tags`).innerHTML = this.tags[kind].map((tag, i) =>
+        `<li>${esc(tag)}<button type="button" data-index="${i}" aria-label="Remove ${esc(tag)}">${icon('close')}</button></li>`).join('');
     }
   }
 
-  // ── Feedback Modal ─────────────────────────────────────────────────────────
-  openFeedbackModal(messageId, msgText, currentAction) {
-    this.activeFeedbackMessageId = messageId;
-    this.selectedFeedbackAction = currentAction;
-
-    document.getElementById('modal-msg-preview').textContent = msgText;
-    document.querySelectorAll('.fb-action-btn').forEach(btn => {
-      btn.classList.toggle('selected', btn.getAttribute('data-action') === currentAction);
-    });
-    document.getElementById('modal-fb-comment').value = '';
-    document.getElementById('feedback-modal').style.display = 'flex';
+  markPrefsDirty() {
+    this.prefsDirty = true;
+    this.setPrefStatus('Unsaved changes');
   }
 
-  closeFeedbackModal() {
-    document.getElementById('feedback-modal').style.display = 'none';
-    this.activeFeedbackMessageId = null;
-    this.selectedFeedbackAction = null;
+  setPrefStatus(text, isError = false) {
+    $('pref-status').textContent = text;
+    $('pref-status').classList.toggle('error', isError);
   }
 
-  async submitFeedback() {
-    if (!this.activeFeedbackMessageId || !this.selectedFeedbackAction) return;
-
-    const comment = document.getElementById('modal-fb-comment').value;
-
-    const payload = {
-      message_id: this.activeFeedbackMessageId,
-      original_action: 'digest', // Fallback placeholder
-      corrected_action: this.selectedFeedbackAction,
-      user_comment: comment
-    };
-
+  async savePreferences(e) {
+    e.preventDefault();
+    this.addTag('priority');  // include anything typed but not added
+    this.addTag('muted');
+    const button = $('pref-save');
+    button.disabled = true;
     try {
-      const res = await fetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+      const res = await getJson('/api/preferences', {
+        method: 'PUT',
+        body: {
+          ...this.prefs,
+          dnd_enabled: $('pref-dnd-enabled').checked,
+          dnd_start: $('pref-dnd-start').value,
+          dnd_end: $('pref-dnd-end').value,
+          priority_contacts: this.tags.priority,
+          muted_senders: this.tags.muted,
+          sensitivity: document.querySelector('input[name="pref_sensitivity"]:checked')?.value || 'standard',
+        },
       });
-
-      if (res.ok) {
-        this.closeFeedbackModal();
-        this.loadHistory();
-        this.loadStats();
-      }
-    } catch (e) {
-      alert(`Error submitting feedback: ${e.message}`);
+      this.prefs = res.preferences;
+      this.prefsDirty = false;
+      this.renderSenderRules();
+      this.setPrefStatus('Saved');
+    } catch (err) {
+      this.setPrefStatus(`Not saved: ${err.message}. Try again.`, true);
+    } finally {
+      button.disabled = false;
     }
-  }
-
-  // ── Utilities ──────────────────────────────────────────────────────────────
-  startPeriodicRefresh() {
-    setInterval(() => {
-      this.loadStats();
-    }, 10000);
-  }
-
-  formatTimestamp(isoStr) {
-    if (!isoStr) return 'Just now';
-    try {
-      const d = new Date(isoStr);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    } catch {
-      return isoStr;
-    }
-  }
-
-  escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
   }
 }
 
-// Instantiate dashboard on DOM ready
 document.addEventListener('DOMContentLoaded', () => {
   window.sentinelApp = new SentinelDashboard();
 });

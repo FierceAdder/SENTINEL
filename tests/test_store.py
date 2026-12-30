@@ -71,6 +71,21 @@ def test_store_history_pagination_and_filter(test_store):
     assert search_total == 1
     assert search_items[0]["message_id"] == "msg_batch_10"
 
+    # Search also matches the sender's display name
+    test_store.save_decision({
+        "message_id": "msg_named",
+        "sender_id": "+14155550100",
+        "sender_name": "Priya",
+        "action": "digest",
+        "message_type": "personal",
+        "raw_text": "See you later",
+        "reason": "Casual",
+        "confidence": 0.85,
+    })
+    named_items, named_total = test_store.get_history(search="priya")
+    assert named_total == 1
+    assert named_items[0]["message_id"] == "msg_named"
+
 
 def test_store_digest_management(test_store):
     test_store.save_decision({
