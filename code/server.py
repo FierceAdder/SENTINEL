@@ -19,7 +19,7 @@ if str(CODE_DIR) not in sys.path:
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -247,6 +247,7 @@ def _route_single_internal(req: SingleRouteRequest) -> Dict[str, Any]:
             return False
 
     in_dnd = _in_dnd_window(prefs)
+    sensitivity = prefs.get("sensitivity", "standard")
 
     # Format into standard dict for context builder
     msg_dict = {
@@ -295,6 +296,20 @@ def _route_single_internal(req: SingleRouteRequest) -> Dict[str, Any]:
         calibrated.reason = f"[DND] {calibrated.reason}"
         calibrated.confidence = max(calibrated.confidence, 0.80)
         guardrail_override = "DND_SCHEDULE"
+
+    # Strict sensitivity: outside quiet hours too, only urgent messages and priority contacts interrupt
+    elif sensitivity == "strict" and calibrated.action == "notify" and calibrated.message_type not in ("scam", "urgent"):
+        calibrated.action = "digest"
+        calibrated.reason = f"[Strict] {calibrated.reason}"
+        calibrated.confidence = max(calibrated.confidence, 0.80)
+        guardrail_override = "SENSITIVITY_STRICT"
+
+    # Relaxed sensitivity: personal conversation notifies instead of waiting, except in quiet hours
+    elif sensitivity == "relaxed" and not in_dnd and calibrated.action == "digest" and calibrated.message_type == "personal":
+        calibrated.action = "notify"
+        calibrated.reason = f"[Relaxed] {calibrated.reason}"
+        calibrated.confidence = max(calibrated.confidence, 0.80)
+        guardrail_override = "SENSITIVITY_RELAXED"
 
     latency_ms = round((time.perf_counter() - start_t) * 1000, 2)
 
@@ -490,11 +505,23 @@ async def websocket_feed(websocket: WebSocket):
 # ── Serve Static Files for Dashboard UI ───────────────────────────────────────
 STATIC_DIR = CODE_DIR / "static"
 if STATIC_DIR.exists():
+    @app.middleware("http")
+    async def revalidate_pages(request, call_next):
+        # Without this, browsers may keep showing old CSS/JS after an update
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.get("/", include_in_schema=False)
-    async def serve_index():
-        index_file = STATIC_DIR / "index.html"
-        if index_file.exists():
-            return FileResponse(str(index_file))
-        return JSONResponse({"message": "SENTINEL Server Running. Dashboard under /static"})
+    async def serve_landing():
+        return FileResponse(str(STATIC_DIR / "landing.html"))
+
+    @app.get("/how-it-works", include_in_schema=False)
+    async def serve_walkthrough():
+        return FileResponse(str(STATIC_DIR / "pipeline.html"))
+
+    @app.get("/dashboard", include_in_schema=False)
+    async def serve_dashboard():
+        return FileResponse(str(STATIC_DIR / "index.html"))

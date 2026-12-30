@@ -3,550 +3,249 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SENTINEL — Intelligent Notification Routing & Security Control</title>
-  <meta name="description" content="Privacy-first, real-time AI Notification Routing & Scam Interception Engine for WhatsApp and mobile communications.">
+  <title>Sentinel</title>
+  <meta name="description" content="Sentinel sorts incoming messages into notify, digest and mute, and shows why.">
+  <meta name="theme-color" content="#141415">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%23141415'/%3E%3Cpath d='M4 6h12' stroke='%23f2b33d' stroke-width='2.5'/%3E%3Cpath d='M4 10h9' stroke='%23a1a1a6' stroke-width='2.5'/%3E%3Cpath d='M4 14h5' stroke='%235c5c62' stroke-width='2.5'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Devanagari:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body class="dark-theme">
-  <!-- Top Navigation Bar -->
-  <header class="navbar" id="main-navbar">
-    <div class="nav-brand">
-      <div class="brand-logo">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          <path d="M9 12l2 2 4-4"/>
-        </svg>
-      </div>
-      <div class="brand-text">
-        <span class="brand-title">SENTINEL</span>
-        <span class="brand-subtitle">AI Notification Gateway</span>
+<body>
+  <!-- Lucide icons (ISC licence), 24px grid -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-live" viewBox="0 0 24 24"><path d="M3 6h18M3 12h13M3 18h8"/></symbol>
+    <symbol id="i-simulator" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-digest" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-scam" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></symbol>
+    <symbol id="i-analytics" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></symbol>
+    <symbol id="i-preferences" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+    <symbol id="i-notify" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="sidebar" id="sidebar">
+    <div class="brand">
+      <a class="brand-link" href="/" aria-label="Sentinel home"><svg class="brand-mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16"/><path d="M2 10h11"/><path d="M2 15h6"/></svg>
+      <span class="brand-name" translate="no">Sentinel</span></a>
+      <button type="button" class="btn icon-btn menu-btn" id="menu-btn" aria-expanded="false" aria-controls="sidebar-body" aria-label="Menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+    <div class="sidebar-body" id="sidebar-body">
+      <nav aria-label="Main">
+        <a class="nav-item" href="#live"><svg class="icon" aria-hidden="true"><use href="#i-live"/></svg>Live</a>
+        <a class="nav-item" href="#digest"><svg class="icon" aria-hidden="true"><use href="#i-digest"/></svg>Digest<span class="nav-count" id="digest-count"></span></a>
+        <a class="nav-item" href="#scams"><svg class="icon" aria-hidden="true"><use href="#i-scam"/></svg>Scam Shield<span class="nav-count" id="scam-count"></span></a>
+        <a class="nav-item" href="#simulator"><svg class="icon" aria-hidden="true"><use href="#i-simulator"/></svg>Simulator</a>
+        <a class="nav-item" href="#analytics"><svg class="icon" aria-hidden="true"><use href="#i-analytics"/></svg>Analytics</a>
+        <a class="nav-item" href="#preferences"><svg class="icon" aria-hidden="true"><use href="#i-preferences"/></svg>Preferences</a>
+      </nav>
+      <div class="engine-status">
+        <p role="status"><span class="status-dot" id="ws-dot"></span><span id="ws-status-text">Connecting…</span></p>
+        <p class="meta" id="uptime-text"></p>
+        <a class="how-link" href="/how-it-works">How it works</a>
       </div>
     </div>
-
-    <!-- Live Status Pill -->
-    <div class="status-container">
-      <div class="live-pill" id="ws-status-pill">
-        <span class="pulse-dot"></span>
-        <span id="ws-status-text">Connecting to Sentinel Engine...</span>
-      </div>
-      <div class="uptime-badge" id="uptime-badge">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        <span id="uptime-text">Uptime: 0s</span>
-      </div>
-    </div>
-
-    <!-- Navigation Tabs -->
-    <nav class="nav-tabs" id="nav-tabs">
-      <button class="nav-tab active" id="tab-btn-live" data-tab="live">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        <span>Live Stream</span>
-      </button>
-      <button class="nav-tab" id="tab-btn-simulator" data-tab="simulator">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        <span>Simulator</span>
-      </button>
-      <button class="nav-tab" id="tab-btn-digest" data-tab="digest">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span>Digest Tray</span>
-        <span class="tab-badge" id="digest-badge-count">0</span>
-      </button>
-      <button class="nav-tab" id="tab-btn-scams" data-tab="scams">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <span>Scam Shield</span>
-        <span class="tab-badge scam-badge" id="scam-badge-count">0</span>
-      </button>
-      <button class="nav-tab" id="tab-btn-analytics" data-tab="analytics">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-        <span>Analytics</span>
-      </button>
-      <button class="nav-tab" id="tab-btn-preferences" data-tab="preferences">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Preferences</span>
-      </button>
-    </nav>
   </header>
 
-  <!-- Metric Counters Ribbon -->
-  <section class="kpi-ribbon" id="kpi-ribbon">
-    <div class="kpi-card" id="kpi-total">
-      <div class="kpi-header">
-        <span class="kpi-label">TOTAL ROUTED</span>
-        <span class="kpi-icon total-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-        </span>
-      </div>
-      <div class="kpi-value" id="stat-total-routed">0</div>
-      <div class="kpi-meta">Real-time decisions</div>
-    </div>
+  <main id="main" tabindex="-1">
 
-    <div class="kpi-card" id="kpi-notify">
-      <div class="kpi-header">
-        <span class="kpi-label">NOTIFIED (NOW)</span>
-        <span class="kpi-icon notify-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        </span>
-      </div>
-      <div class="kpi-value notify-text" id="stat-notify-count">0</div>
-      <div class="kpi-meta" id="stat-notify-pct">0% of total volume</div>
-    </div>
-
-    <div class="kpi-card" id="kpi-digest">
-      <div class="kpi-header">
-        <span class="kpi-label">DIGEST (BATCHED)</span>
-        <span class="kpi-icon digest-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        </span>
-      </div>
-      <div class="kpi-value digest-text" id="stat-digest-count">0</div>
-      <div class="kpi-meta" id="stat-digest-pct">0% batched safely</div>
-    </div>
-
-    <div class="kpi-card" id="kpi-mute">
-      <div class="kpi-header">
-        <span class="kpi-label">MUTED & SCAMS</span>
-        <span class="kpi-icon mute-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-        </span>
-      </div>
-      <div class="kpi-value mute-text" id="stat-mute-count">0</div>
-      <div class="kpi-meta" id="stat-scams-count">0 phishing / scams caught</div>
-    </div>
-
-    <div class="kpi-card" id="kpi-latency">
-      <div class="kpi-header">
-        <span class="kpi-label">AVG LATENCY</span>
-        <span class="kpi-icon speed-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        </span>
-      </div>
-      <div class="kpi-value latency-text" id="stat-avg-latency">0ms</div>
-      <div class="kpi-meta" id="stat-ml-speed">ML Guardrails: < 2ms</div>
-    </div>
-  </section>
-
-  <!-- Main Content Area -->
-  <main class="main-container" id="main-content">
-
-    <!-- 1. LIVE STREAM VIEW -->
-    <section class="tab-pane active" id="pane-live">
-      <div class="pane-header">
-        <div class="pane-title-group">
-          <h1 class="pane-title">Real-Time Notification Stream</h1>
-          <p class="pane-subtitle">Live routing decisions processed through PRISM privacy sanitization and Guardrail filters.</p>
-        </div>
-        <div class="pane-actions">
-          <div class="filter-group">
-            <button class="filter-btn active" data-filter="all" id="filter-all">All</button>
-            <button class="filter-btn" data-filter="notify" id="filter-notify">Notify</button>
-            <button class="filter-btn" data-filter="digest" id="filter-digest">Digest</button>
-            <button class="filter-btn" data-filter="mute" id="filter-mute">Mute</button>
+    <!-- Live, Digest and Scam Shield share this list and detail panel -->
+    <section class="view workspace" id="view-messages">
+      <div class="list-column">
+        <div class="view-header">
+          <div>
+            <h1 id="list-title">Live</h1>
+            <p class="lede" id="list-lede"></p>
           </div>
-          <button class="btn btn-secondary" id="btn-refresh-feed" title="Refresh Feed">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            <span>Refresh</span>
-          </button>
+          <button type="button" class="btn" id="mark-all-read" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Mark all as read</button>
         </div>
+
+        <div id="live-tools">
+          <div class="split-bar" id="live-split" aria-hidden="true"></div>
+          <div class="toolbar">
+            <div class="filters" role="group" aria-label="Filter by decision">
+              <button type="button" class="filter" data-filter="all" aria-pressed="true">All <span class="num" id="count-all">0</span></button>
+              <button type="button" class="filter" data-filter="notify" aria-pressed="false"><i class="swatch notify"></i>Notify <span class="num" id="count-notify">0</span></button>
+              <button type="button" class="filter" data-filter="digest" aria-pressed="false"><i class="swatch digest"></i>Digest <span class="num" id="count-digest">0</span></button>
+              <button type="button" class="filter" data-filter="mute" aria-pressed="false"><i class="swatch mute"></i>Mute <span class="num" id="count-mute">0</span></button>
+            </div>
+            <div class="search">
+              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <input type="search" id="search" name="search" aria-label="Search messages, reasons and senders" placeholder="Search" autocomplete="off">
+            </div>
+            <button type="button" class="btn icon-btn" id="refresh" aria-label="Refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+          </div>
+        </div>
+
+        <div id="message-list"><p class="state">Loading messages…</p></div>
       </div>
 
-      <!-- Feed Container -->
-      <div class="feed-container" id="live-feed-list">
-        <div class="empty-state" id="feed-empty-state">
-          <div class="empty-icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </div>
-          <h3>Listening for Incoming Notifications</h3>
-          <p>Incoming messages from WhatsApp, Telegram, or the Simulator will appear here in real-time.</p>
-          <button class="btn btn-primary" id="btn-jump-to-sim">Open Message Simulator</button>
-        </div>
-      </div>
+      <aside class="detail" id="detail" aria-label="Message details" tabindex="-1"></aside>
     </section>
 
-    <!-- 2. SIMULATOR VIEW -->
-    <section class="tab-pane" id="pane-simulator">
-      <div class="pane-header">
-        <div class="pane-title-group">
-          <h2 class="pane-title">Live Notification Simulator</h2>
-          <p class="pane-subtitle">Test any real-world message, phishing prompt, or conversational context against the SENTINEL engine.</p>
+    <!-- Simulator -->
+    <section class="view" id="view-simulator" hidden>
+      <div class="view-header">
+        <div>
+          <h1>Simulator</h1>
+          <p class="lede">Send a test message through the real pipeline. The result is saved with your other messages.</p>
         </div>
       </div>
-
-      <div class="simulator-layout">
-        <!-- Input Form -->
-        <div class="sim-card form-card">
-          <h3 class="card-heading">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            Message Payload
-          </h3>
-
-          <!-- Preset Scenarios -->
-          <div class="presets-section">
-            <label class="input-label">Quick Presets (Test Scenarios):</label>
-            <div class="preset-chips">
-              <button class="chip" data-preset="urgent_work" id="preset-urgent">🚨 Urgent Standup</button>
-              <button class="chip" data-preset="otp_scam" id="preset-scam">⚠️ Bank OTP Phishing</button>
-              <button class="chip" data-preset="hinglish_scam" id="preset-hinglish">🇮🇳 Hinglish KYC Threat</button>
-              <button class="chip" data-preset="prompt_injection" id="preset-injection">🛡️ Prompt Injection</button>
-              <button class="chip" data-preset="promo_spam" id="preset-promo">🛍️ Promotional Offer</button>
-              <button class="chip" data-preset="casual_chat" id="preset-casual">☕ Casual Question</button>
-              <button class="chip" data-preset="family_voice" id="preset-voice">🎙️ Mom Voice Note</button>
+      <div class="two-column">
+        <form id="simulator-form" autocomplete="off">
+          <fieldset class="presets">
+            <legend>Start from an example</legend>
+            <div class="button-row">
+              <button type="button" class="btn small" data-preset="urgent_work">Urgent work</button>
+              <button type="button" class="btn small" data-preset="otp_scam">Bank OTP phishing</button>
+              <button type="button" class="btn small" data-preset="hinglish_scam">Hinglish KYC threat</button>
+              <button type="button" class="btn small" data-preset="prompt_injection">Prompt injection</button>
+              <button type="button" class="btn small" data-preset="promo_spam">Promotion</button>
+              <button type="button" class="btn small" data-preset="casual_chat">Casual question</button>
+              <button type="button" class="btn small" data-preset="family_voice">Voice note from Mom</button>
+            </div>
+          </fieldset>
+          <div class="field-row">
+            <div class="field">
+              <label for="sim-sender-name">Sender name</label>
+              <input type="text" id="sim-sender-name" name="sender_name" value="Alex (Engineering Lead)">
+            </div>
+            <div class="field">
+              <label for="sim-sender-id">Phone or sender ID</label>
+              <input type="text" id="sim-sender-id" name="sender_id" value="+91 98765 43210" spellcheck="false">
             </div>
           </div>
-
-          <form id="simulator-form">
-            <div class="form-row">
-              <div class="form-group flex-1">
-                <label for="sim-sender-name">Sender Name / Title:</label>
-                <input type="text" id="sim-sender-name" class="form-control" placeholder="e.g. Alex (Engineering Lead)" value="Alex (Engineering Lead)">
-              </div>
-              <div class="form-group flex-1">
-                <label for="sim-sender-id">Sender ID / Phone:</label>
-                <input type="text" id="sim-sender-id" class="form-control" placeholder="e.g. +91 98765 43210" value="+91 98765 43210">
-              </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="sim-conv-type">Conversation</label>
+              <select id="sim-conv-type" name="conversation_type">
+                <option value="personal" selected>Personal</option>
+                <option value="group">Group</option>
+                <option value="business">Verified business</option>
+              </select>
             </div>
-
-            <div class="form-row">
-              <div class="form-group flex-1">
-                <label for="sim-conv-type">Conversation Type:</label>
-                <select id="sim-conv-type" class="form-control">
-                  <option value="personal" selected>Personal (1-on-1)</option>
-                  <option value="group">Group Chat</option>
-                  <option value="business">Verified Business</option>
-                </select>
-              </div>
-              <div class="form-group flex-1">
-                <label for="sim-media-type">Media Attachment:</label>
-                <select id="sim-media-type" class="form-control">
-                  <option value="" selected>None (Text Only)</option>
-                  <option value="voice">Voice Note (Audio)</option>
-                  <option value="image">Image / Screenshot</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="sim-message-text">Message Content (Raw Text):</label>
-              <textarea id="sim-message-text" class="form-control text-area" rows="4" placeholder="Enter message text here...">Hey, the production database cluster is reporting connection pool exhaustion. Can you check immediately?</textarea>
-            </div>
-
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary btn-lg" id="btn-simulate-route">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                <span>Route Notification</span>
-              </button>
-              <button type="button" class="btn btn-secondary" id="btn-clear-sim">Clear</button>
-            </div>
-          </form>
-        </div>
-
-        <!-- Live Pipeline Execution Visualizer -->
-        <div class="sim-card result-card">
-          <h3 class="card-heading">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/></svg>
-            Pipeline Execution & Verdict
-          </h3>
-
-          <div class="pipeline-flow" id="pipeline-flow-steps">
-            <!-- Stage 1: PRISM Sanitization -->
-            <div class="pipeline-step" id="step-prism">
-              <div class="step-indicator">1</div>
-              <div class="step-content">
-                <div class="step-title">PRISM Privacy Sanitization</div>
-                <div class="step-detail" id="prism-output">Awaiting message...</div>
-              </div>
-            </div>
-
-            <!-- Stage 2: Guardrails Cascade -->
-            <div class="pipeline-step" id="step-guardrails">
-              <div class="step-indicator">2</div>
-              <div class="step-content">
-                <div class="step-title">ML + Hybrid Guardrails Cascade</div>
-                <div class="step-detail" id="guardrails-output">L1 Prompt Injection & L2 Scam detection</div>
-              </div>
-            </div>
-
-            <!-- Stage 3: LLM Structured Reasoning -->
-            <div class="pipeline-step" id="step-llm">
-              <div class="step-indicator">3</div>
-              <div class="step-content">
-                <div class="step-title">LLM Decision & Evidence Linking</div>
-                <div class="step-detail" id="llm-output">Context Assembly & Instructor Pydantic Validation</div>
-              </div>
-            </div>
-
-            <!-- Stage 4: Calibration & Verdict -->
-            <div class="pipeline-step" id="step-verdict">
-              <div class="step-indicator">4</div>
-              <div class="step-content">
-                <div class="step-title">Final Introspection & Confidence Clamping</div>
-                <div class="step-detail" id="verdict-output">Confidence distribution calibration</div>
-              </div>
+            <div class="field">
+              <label for="sim-media-type">Attachment</label>
+              <select id="sim-media-type" name="media_type">
+                <option value="" selected>None</option>
+                <option value="voice">Voice note</option>
+                <option value="image">Image or screenshot</option>
+              </select>
             </div>
           </div>
-
-          <!-- Final Verdict Display Card -->
-          <div class="verdict-banner" id="sim-verdict-banner" style="display: none;">
-            <div class="verdict-header">
-              <span class="action-tag" id="sim-action-badge">NOTIFY</span>
-              <span class="type-tag" id="sim-type-badge">urgent</span>
-              <span class="conf-tag" id="sim-conf-badge">92% Confidence</span>
-              <span class="latency-tag" id="sim-latency-badge">12ms</span>
-            </div>
-            <div class="verdict-reason" id="sim-verdict-reason">Reasoning will appear here.</div>
-            <div class="verdict-evidence" id="sim-verdict-evidence">Evidence: none</div>
+          <div class="field">
+            <label for="sim-message-text">Message</label>
+            <textarea id="sim-message-text" name="message_text" rows="5" aria-describedby="sim-error">Hey, the production database cluster is reporting connection pool exhaustion. Can you check immediately?</textarea>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. DIGEST TRAY VIEW -->
-    <section class="tab-pane" id="pane-digest">
-      <div class="pane-header">
-        <div class="pane-title-group">
-          <h2 class="pane-title">Daily Digest Tray</h2>
-          <p class="pane-subtitle">Non-urgent messages, casual chats, and newsletter updates queued for structured summary delivery.</p>
-        </div>
-        <div class="pane-actions">
-          <button class="btn btn-secondary" id="btn-mark-all-read">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-            <span>Mark All as Read</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="digest-grid" id="digest-items-list">
-        <div class="empty-state" id="digest-empty-state">
-          <div class="empty-icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          </div>
-          <h3>Your Digest Tray is Clear</h3>
-          <p>No unread low-priority messages are waiting. Non-urgent incoming messages will be batched here.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. SCAM SHIELD VIEW -->
-    <section class="tab-pane" id="pane-scams">
-      <div class="pane-header">
-        <div class="pane-title-group">
-          <h2 class="pane-title">Scam & Threat Interception Shield</h2>
-          <p class="pane-subtitle">Phishing attacks, OTP leak attempts, KYC extortion, and prompt injection exploits intercepted in real-time.</p>
-        </div>
-        <div class="pane-actions">
-          <span class="shield-active-badge">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span>Active Shielding</span>
-          </span>
-        </div>
-      </div>
-
-      <div class="threat-log-table-container">
-        <table class="data-table" id="threat-log-table">
-          <thead>
-            <tr>
-              <th>Timestamp</th>
-              <th>Threat Type</th>
-              <th>Sender</th>
-              <th>Intercepted Message</th>
-              <th>Guardrail Trigger</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="threat-log-tbody">
-            <!-- Dynamically populated -->
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 5. ANALYTICS VIEW -->
-    <section class="tab-pane" id="pane-analytics">
-      <div class="pane-header">
-        <div class="pane-title-group">
-          <h2 class="pane-title">System Analytics & Telemetry</h2>
-          <p class="pane-subtitle">Routing distribution, guardrail performance, and ML vs LLM execution metrics.</p>
-        </div>
-      </div>
-
-      <div class="analytics-grid">
-        <!-- Chart 1: Action Breakdown -->
-        <div class="chart-card">
-          <h3 class="card-heading">Action Distribution</h3>
-          <div class="chart-container">
-            <canvas id="chart-action-dist"></canvas>
-          </div>
-        </div>
-
-        <!-- Chart 2: Guardrail Breakdown -->
-        <div class="chart-card">
-          <h3 class="card-heading">Guardrail Interceptions</h3>
-          <div class="chart-container">
-            <canvas id="chart-guardrail-dist"></canvas>
-          </div>
-        </div>
-
-        <!-- System Information Card -->
-        <div class="chart-card info-card-full">
-          <h3 class="card-heading">Active Engine Configuration</h3>
-          <div class="system-specs-grid" id="system-specs-grid">
-            <div class="spec-item">
-              <span class="spec-label">LLM Provider</span>
-              <span class="spec-value" id="spec-llm-provider">Google Gemini / Local Fallback</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-label">Model Engine</span>
-              <span class="spec-value" id="spec-llm-model">gemini-3.1-flash-lite</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-label">PRISM Local Redaction</span>
-              <span class="spec-value status-active">Enabled (Tier 2)</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-label">ML Guardrail (L1/L2)</span>
-              <span class="spec-value status-active">Active (< 1.5ms)</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-label">Tesseract OCR</span>
-              <span class="spec-value status-active" id="spec-ocr-status">Local Engine Ready</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-label">Faster-Whisper ASR</span>
-              <span class="spec-value" id="spec-asr-status">Local Engine</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6. PREFERENCES VIEW -->
-    <section class="tab-pane" id="pane-preferences">
-      <div class="pane-header">
-        <div class="pane-title-group">
-          <h2 class="pane-title">Focus & Notification Preferences</h2>
-          <p class="pane-subtitle">Configure personalized DND quiet hours, VIP priority contacts, and custom muted senders.</p>
-        </div>
-      </div>
-
-      <div class="pref-layout">
-        <form id="preferences-form">
-          <!-- Card 1: DND Schedule -->
-          <div class="pref-card">
-            <h3 class="card-heading">🌙 Do Not Disturb (Quiet Hours)</h3>
-            <div class="form-row align-center">
-              <label class="toggle-switch">
-                <input type="checkbox" id="pref-dnd-enabled">
-                <span class="toggle-slider"></span>
-              </label>
-              <span class="toggle-label">Enable Do Not Disturb Schedule</span>
-            </div>
-            <div class="form-row mt-3">
-              <div class="form-group flex-1">
-                <label for="pref-dnd-start">Quiet Hours Start:</label>
-                <input type="time" id="pref-dnd-start" class="form-control" value="22:00">
-              </div>
-              <div class="form-group flex-1">
-                <label for="pref-dnd-end">Quiet Hours End:</label>
-                <input type="time" id="pref-dnd-end" class="form-control" value="07:00">
-              </div>
-            </div>
-          </div>
-
-          <!-- Card 2: Priority Contacts -->
-          <div class="pref-card">
-            <h3 class="card-heading">⭐ VIP Priority Contacts (Always Notify)</h3>
-            <p class="pref-hint">Messages from these contacts will bypass digest and notify immediately, even during DND.</p>
-            <div class="tag-input-container">
-              <input type="text" id="pref-priority-input" class="form-control" placeholder="Type name or phone and press Enter (e.g. Mom, Boss, +91...)">
-              <div class="tag-list" id="priority-tag-list"></div>
-            </div>
-          </div>
-
-          <!-- Card 3: Muted Senders -->
-          <div class="pref-card">
-            <h3 class="card-heading">🔇 Custom Muted Senders (Always Mute)</h3>
-            <p class="pref-hint">Any notifications from these senders or brand names will be silently suppressed.</p>
-            <div class="tag-input-container">
-              <input type="text" id="pref-muted-input" class="form-control" placeholder="Type brand/sender and press Enter (e.g. SpamBot, Casino, Loan...)">
-              <div class="tag-list" id="muted-tag-list"></div>
-            </div>
-          </div>
-
-          <!-- Card 4: Sensitivity -->
-          <div class="pref-card">
-            <h3 class="card-heading">🎯 AI Sensitivity Threshold</h3>
-            <div class="radio-options-grid">
-              <label class="radio-card">
-                <input type="radio" name="pref_sensitivity" value="relaxed">
-                <div class="radio-body">
-                  <div class="radio-title">Relaxed</div>
-                  <div class="radio-desc">Allows more conversational notifications through to Notify.</div>
-                </div>
-              </label>
-              <label class="radio-card">
-                <input type="radio" name="pref_sensitivity" value="standard" checked>
-                <div class="radio-body">
-                  <div class="radio-title">Balanced (Standard)</div>
-                  <div class="radio-desc">Optimal balance between instant alerts and quiet digests.</div>
-                </div>
-              </label>
-              <label class="radio-card">
-                <input type="radio" name="pref_sensitivity" value="strict">
-                <div class="radio-body">
-                  <div class="radio-title">Deep Focus (Strict)</div>
-                  <div class="radio-desc">Only critical emergencies and VIP contacts interrupt you.</div>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div class="pref-actions">
-            <button type="submit" class="btn btn-primary btn-lg" id="btn-save-prefs">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              <span>Save Preferences</span>
-            </button>
-            <span class="save-status" id="pref-save-status"></span>
+          <p class="error" id="sim-error" role="alert"></p>
+          <div class="button-row">
+            <button type="submit" class="btn primary" id="sim-submit">Route message</button>
+            <button type="button" class="btn" id="sim-clear">Clear</button>
           </div>
         </form>
+
+        <div class="trace-column" aria-live="polite">
+          <h2>What happened to it</h2>
+          <div id="sim-verdict"></div>
+          <ol class="trace">
+            <li><h3>Redact personal details</h3><p id="trace-prism"></p></li>
+            <li><h3>Check for scams and injections</h3><p id="trace-guardrails"></p></li>
+            <li><h3>Decide</h3><p id="trace-llm"></p></li>
+            <li><h3>Calibrate confidence</h3><p id="trace-verdict"></p></li>
+          </ol>
+        </div>
       </div>
     </section>
 
-  </main>
-
-  <!-- Override / Feedback Modal -->
-  <div class="modal-overlay" id="feedback-modal" style="display: none;">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <h3 class="modal-title">Correct Routing Decision</h3>
-        <button class="modal-close-btn" id="modal-close-btn">&times;</button>
+    <!-- Analytics -->
+    <section class="view" id="view-analytics" hidden>
+      <div class="view-header">
+        <div>
+          <h1>Analytics</h1>
+          <p class="lede" id="analytics-lede"></p>
+        </div>
       </div>
-      <div class="modal-body">
-        <p class="modal-desc">Teach SENTINEL: If the AI made a sub-optimal choice, select the correct action. Your feedback reinforces the self-calibration weights.</p>
+      <div class="two-column analytics">
+        <section>
+          <h2>Decisions</h2>
+          <div class="bars large" id="bars-actions"></div>
+        </section>
+        <section>
+          <h2>Settled by a rule or safety check</h2>
+          <div class="bars" id="bars-guardrails"></div>
+        </section>
+      </div>
+      <section class="engine">
+        <h2>Engine</h2>
+        <dl id="engine-specs"></dl>
+      </section>
+    </section>
 
-        <div class="feedback-msg-preview" id="modal-msg-preview">Message text here...</div>
-
-        <div class="form-group mt-3">
-          <label class="input-label">Correct Action:</label>
-          <div class="feedback-action-btns">
-            <button type="button" class="fb-action-btn" data-action="notify">🟢 Notify</button>
-            <button type="button" class="fb-action-btn" data-action="digest">🟡 Digest</button>
-            <button type="button" class="fb-action-btn" data-action="mute">🔴 Mute</button>
+    <!-- Preferences -->
+    <section class="view" id="view-preferences" hidden>
+      <div class="view-header">
+        <div>
+          <h1>Preferences</h1>
+          <p class="lede">Your rules are applied before a message can interrupt you.</p>
+        </div>
+      </div>
+      <form id="preferences-form" class="preferences" autocomplete="off">
+        <fieldset>
+          <legend>Quiet hours</legend>
+          <p class="hint">Messages that would notify you wait in the digest instead. Urgent messages and always-notify senders still come through.</p>
+          <label class="switch"><input type="checkbox" role="switch" id="pref-dnd-enabled" name="dnd_enabled"><span class="switch-track" aria-hidden="true"></span>Use quiet hours</label>
+          <div class="field-row times">
+            <div class="field"><label for="pref-dnd-start">From</label><input type="time" id="pref-dnd-start" name="dnd_start" value="22:00"></div>
+            <div class="field"><label for="pref-dnd-end">Until</label><input type="time" id="pref-dnd-end" name="dnd_end" value="07:00"></div>
           </div>
-        </div>
+        </fieldset>
 
-        <div class="form-group mt-3">
-          <label for="modal-fb-comment">Note / Reason (Optional):</label>
-          <input type="text" id="modal-fb-comment" class="form-control" placeholder="e.g. This sender is my direct report, always notify">
+        <fieldset>
+          <legend>Always notify</legend>
+          <p class="hint" id="priority-hint">These senders interrupt you even in quiet hours, unless the message is a scam. Enter the phone number or sender ID exactly; a name only matches senders that have no ID.</p>
+          <div class="tag-input">
+            <input type="text" id="pref-priority-input" aria-label="Sender to always notify" aria-describedby="priority-hint" placeholder="+91 98111 22334" spellcheck="false">
+            <button type="button" class="btn" data-add-tag="priority">Add</button>
+          </div>
+          <ul class="tags" id="priority-tags"></ul>
+        </fieldset>
+
+        <fieldset>
+          <legend>Always mute</legend>
+          <p class="hint" id="muted-hint">These senders never interrupt you and stay out of the digest. The same matching applies.</p>
+          <div class="tag-input">
+            <input type="text" id="pref-muted-input" aria-label="Sender to always mute" aria-describedby="muted-hint" placeholder="SM-DEALS" spellcheck="false">
+            <button type="button" class="btn" data-add-tag="muted">Add</button>
+          </div>
+          <ul class="tags" id="muted-tags"></ul>
+        </fieldset>
+
+        <fieldset>
+          <legend>Sensitivity</legend>
+          <p class="hint">How much reaches you outside quiet hours. Scams stay muted at every setting.</p>
+          <div class="options">
+            <label class="option"><input type="radio" name="pref_sensitivity" value="relaxed"><span><b>Relaxed</b>Personal messages notify you instead of waiting in the digest</span></label>
+            <label class="option"><input type="radio" name="pref_sensitivity" value="standard" checked><span><b>Balanced</b>Sentinel decides message by message</span></label>
+            <label class="option"><input type="radio" name="pref_sensitivity" value="strict"><span><b>Strict</b>Only urgent messages and always-notify senders interrupt you</span></label>
+          </div>
+        </fieldset>
+
+        <div class="save-bar">
+          <button type="submit" class="btn primary" id="pref-save">Save preferences</button>
+          <p id="pref-status" role="status"></p>
         </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" id="modal-cancel-btn">Cancel</button>
-        <button type="button" class="btn btn-primary" id="modal-submit-btn">Submit Feedback</button>
-      </div>
-    </div>
-  </div>
+      </form>
+    </section>
+  </main>
 
   <script src="/static/app.js"></script>
 </body>

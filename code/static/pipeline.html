@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How it works · Sentinel</title>
+  <meta name="description" content="Follow seven messages through Sentinel, stage by stage: redaction, scam checks, the model’s decision, your rules and the result.">
+  <meta name="theme-color" content="#0f0f10">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%23141415'/%3E%3Cpath d='M4 6h12' stroke='%23f2b33d' stroke-width='2.5'/%3E%3Cpath d='M4 10h9' stroke='%23a1a1a6' stroke-width='2.5'/%3E%3Cpath d='M4 14h5' stroke='%235c5c62' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/landing.css">
+  <link rel="stylesheet" href="/static/pipeline.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16"/><path d="M2 10h11"/><path d="M2 15h6"/></svg><span translate="no">Sentinel</span></a>
+    <a class="btn quiet" href="/dashboard">Open dashboard</a>
+  </header>
+
+  <main id="main" class="walk" tabindex="-1">
+    <div class="walk-head">
+      <h1>What happens to a message</h1>
+      <p>Seven messages reach one phone. Pick any of them and follow it through.</p>
+    </div>
+
+    <section class="board" id="board" aria-label="Messages and the stages each one passes">
+      <div class="phone" aria-hidden="true"></div>
+      <div class="board-head" aria-hidden="true"><span>Tuesday</span><div class="stage-names" id="stage-names"></div></div>
+      <ol id="messages"></ol>
+    </section>
+
+    <section class="inspector" aria-label="Current stage">
+      <div class="controls">
+        <button type="button" class="btn quiet" id="prev">Back</button>
+        <button type="button" class="btn quiet primary" id="play">Play</button>
+        <button type="button" class="btn quiet" id="next">Next</button>
+        <p id="position"></p>
+      </div>
+      <div class="stage" id="stage"></div>
+    </section>
+
+    <p class="footnote">These are example messages. The redaction, language, classifier scores and confidence limits are what Sentinel’s own code returns for them. Sender history and the model’s answers are illustrative.</p>
+    <div class="actions"><a class="btn primary" href="/dashboard#simulator">Try your own message</a></div>
+  </main>
+  <script src="/static/pipeline.js"></script>
+</body>
+</html>

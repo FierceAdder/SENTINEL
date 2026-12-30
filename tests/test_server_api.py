@@ -4,7 +4,8 @@ Integration tests for FastAPI Server REST & WebSocket API endpoints (server.py).
 
 import pytest
 from fastapi.testclient import TestClient
-from server import app
+from models import RoutingDecision
+from server import app, state
 
 
 @pytest.fixture
@@ -99,7 +100,65 @@ def test_api_history_and_stats(client):
     assert "database_stats" in stats_data
 
 
-def test_api_static_dashboard_served(client):
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "SENTINEL" in response.text or "text/html" in response.headers.get("content-type", "")
+def test_api_static_pages_served(client):
+    for path, script in (("/", "landing.js"), ("/how-it-works", "pipeline.js"), ("/dashboard", "app.js")):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert script in response.text
+    assert client.get("/static/pipeline.css").headers["cache-control"] == "no-cache"
+
+
+def test_api_digest_read_marks_only_given_ids(client):
+    user_id = "user_digest_read_test"
+    for i in (1, 2):
+        state.db.save_decision({
+            "message_id": f"digest_read_{i}",
+            "user_id": user_id,
+            "action": "digest",
+            "message_type": "personal",
+            "raw_text": "Later",
+            "reason": "Casual",
+            "confidence": 0.8,
+        })
+
+    res = client.post(f"/api/digest/read?user_id={user_id}", json=["digest_read_1"])
+    assert res.status_code == 200
+
+    items = client.get(f"/api/digest?user_id={user_id}").json()["items"]
+    assert [i["message_id"] for i in items] == ["digest_read_2"]
+
+
+@pytest.mark.parametrize(
+    "sensitivity, model_action, message_type, extra_prefs, expected",
+    [
+        ("strict", "notify", "personal", {}, "digest"),
+        ("strict", "notify", "urgent", {}, "notify"),
+        ("strict", "notify", "personal", {"priority_contacts": ["Mom"]}, "notify"),
+        ("relaxed", "digest", "personal", {}, "notify"),
+        ("relaxed", "digest", "business_update", {}, "digest"),
+        ("relaxed", "digest", "personal", {"dnd_enabled": True, "dnd_start": "00:00", "dnd_end": "23:59"}, "digest"),
+        ("relaxed", "mute", "scam", {}, "mute"),
+        ("standard", "notify", "personal", {}, "notify"),
+        ("standard", "digest", "personal", {}, "digest"),
+    ],
+)
+def test_api_sensitivity_applied(client, monkeypatch, sensitivity, model_action, message_type, extra_prefs, expected):
+    user_id = "user_sensitivity_test"
+    prefs = {"user_id": user_id, "sensitivity": sensitivity, **extra_prefs}
+    assert client.put("/api/preferences", json=prefs).status_code == 200
+
+    def fake_route(msg, prompt, language="en"):
+        return RoutingDecision(
+            message_id=msg["message_id"],
+            action=model_action,
+            message_type=message_type,
+            reason="Test decision",
+            confidence=0.85,
+            evidence_message_ids="none",
+            alternatives_considered="",
+            conflicting_signals="",
+        )
+
+    monkeypatch.setattr(state.router, "route_message", fake_route)
+    payload = {"message_id": "sens_msg", "user_id": user_id, "sender_name": "Mom", "message_text": "Dinner tonight?"}
+    assert client.post("/api/route", json=payload).json()["action"] == expected
