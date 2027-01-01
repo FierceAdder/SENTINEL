@@ -1,13 +1,12 @@
 """
-SENTINEL - Context Assembly & Compression Module
-Assembles sanitized multimodal context packets and applies Headroom token compression safely.
+SENTINEL - Context Assembly Module
+Assembles sanitized multimodal context packets and formats them as compact prompts.
 """
 
 import json
 import logging
 from typing import Any, Dict, Optional
 
-import config
 from knowledge_builder import KnowledgeStore
 from language import detect_language
 from media_processor import MediaProcessor
@@ -15,16 +14,9 @@ from prism import sanitize
 
 logger = logging.getLogger("SENTINEL.context")
 
-try:
-    import headroom
-
-    _HAS_HEADROOM = True
-except ImportError:
-    _HAS_HEADROOM = False
-
 
 class ContextBuilder:
-    """Assembles and compresses message context packets."""
+    """Assembles and formats message context packets."""
 
     def __init__(self, store: KnowledgeStore, media_processor: MediaProcessor):
         self.store = store
@@ -129,19 +121,5 @@ class ContextBuilder:
 
     def format_prompt(self, packet: Dict[str, Any]) -> str:
         """Formats the context packet as a clean prompt string."""
-        json_str = json.dumps(packet, indent=2)
-
-        if config.HEADROOM_ENABLED and _HAS_HEADROOM:
-            try:
-                # If headroom provides string compression or object, extract string safely
-                res = headroom.compress([{"role": "user", "content": json_str}])
-                if hasattr(res, "content"):
-                    return str(res.content)
-                elif hasattr(res, "text"):
-                    return str(res.text)
-                elif isinstance(res, str):
-                    return res
-            except Exception as e:
-                logger.debug(f"Headroom compression fallback: {e}")
-
-        return json_str
+        # Compact JSON: about 25% fewer tokens than indented, and Hindi text isn't escaped
+        return json.dumps(packet, separators=(",", ":"), ensure_ascii=False)

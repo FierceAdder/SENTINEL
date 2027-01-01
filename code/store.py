@@ -15,7 +15,7 @@ import config
 
 logger = logging.getLogger("SENTINEL.store")
 
-DB_PATH = config.BASE_DIR / "code" / "sentinel.db"
+DB_PATH = config.DB_PATH
 
 
 class StorageEngine:

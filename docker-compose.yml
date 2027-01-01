@@ -16,10 +16,11 @@ services:
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - RATE_LIMIT_DELAY=${RATE_LIMIT_DELAY:-1.5}
+      - SENTINEL_DB_PATH=/app/data/sentinel.db
     env_file:
       - .env
     volumes:
-      - ./code/sentinel.db:/app/code/sentinel.db
+      - ./data:/app/data
       - ./code/.cache:/app/code/.cache
       - ./dataset:/app/dataset
     healthcheck:

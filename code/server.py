@@ -431,7 +431,6 @@ def get_stats():
             "prism_enabled": config.PRISM_ENABLED,
             "local_ocr_enabled": config.LOCAL_OCR_ENABLED,
             "local_asr_enabled": config.LOCAL_ASR_ENABLED,
-            "headroom_enabled": config.HEADROOM_ENABLED,
         },
     }
 
