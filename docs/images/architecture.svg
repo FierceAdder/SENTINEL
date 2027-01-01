@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 722" role="img" aria-labelledby="t d" font-family="'IBM Plex Sans', 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">Sentinel architecture</title>
+<desc id="d">A message passes through a mute list, context building with redaction, a local safety check, an LLM decision, a review and the user's rules. Scams skip the LLM. Results are saved to SQLite and sent to the dashboard, and corrections feed back into the safety check.</desc>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#a1a1a6"/></marker><marker id="r" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#f27b7e"/></marker><marker id="y" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#f2b33d"/></marker></defs>
+<rect width="1280" height="722" rx="16" fill="#0f0f10"/>
+<rect x="252" y="138" width="1004" height="480" rx="16" fill="#141415" stroke="#3a3a3f"/>
+<text x="276" y="166" font-size="14" fill="#ededee" text-anchor="start">Sentinel server</text>
+<rect x="24" y="196" width="190" height="92" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="38" y="223" font-size="15" font-weight="600" fill="#ededee">REST API</text>
+<text x="38" y="245" font-size="12.5" fill="#a1a1a6">Dashboard simulator</text>
+<text x="38" y="263" font-size="12.5" fill="#a1a1a6">or your own client</text>
+<rect x="24" y="324" width="190" height="92" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="38" y="351" font-size="15" font-weight="600" fill="#ededee">Batch run</text>
+<text x="38" y="373" font-size="12.5" fill="#a1a1a6">dataset/messages.csv</text>
+<text x="38" y="391" font-size="12.5" fill="#a1a1a6">Skips mute list and rules</text>
+<rect x="276" y="196" width="136" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="290" y="223" font-size="15" font-weight="600" fill="#ededee">1  Mute list</text>
+<text x="290" y="245" font-size="12.5" fill="#a1a1a6">Your muted</text>
+<text x="290" y="263" font-size="12.5" fill="#a1a1a6">senders stop here</text>
+<rect x="440" y="196" width="136" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="454" y="223" font-size="15" font-weight="600" fill="#ededee">2  Context</text>
+<text x="454" y="245" font-size="12.5" fill="#a1a1a6">Redact details</text>
+<text x="454" y="263" font-size="12.5" fill="#a1a1a6">Read image, voice</text>
+<text x="454" y="281" font-size="12.5" fill="#a1a1a6">Add history</text>
+<rect x="604" y="196" width="136" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="618" y="223" font-size="15" font-weight="600" fill="#ededee">3  Safety check</text>
+<text x="618" y="245" font-size="12.5" fill="#a1a1a6">Local classifier</text>
+<text x="618" y="263" font-size="12.5" fill="#a1a1a6">Patterns, domains</text>
+<rect x="768" y="196" width="136" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="782" y="223" font-size="15" font-weight="600" fill="#ededee">4  Decision</text>
+<text x="782" y="245" font-size="12.5" fill="#a1a1a6">Notify, digest</text>
+<text x="782" y="263" font-size="12.5" fill="#a1a1a6">or mute, with</text>
+<text x="782" y="281" font-size="12.5" fill="#a1a1a6">a reason</text>
+<rect x="932" y="196" width="136" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="946" y="223" font-size="15" font-weight="600" fill="#ededee">5  Review</text>
+<text x="946" y="245" font-size="12.5" fill="#a1a1a6">Fix conflicts</text>
+<text x="946" y="263" font-size="12.5" fill="#a1a1a6">Check evidence</text>
+<text x="946" y="281" font-size="12.5" fill="#a1a1a6">Cap confidence</text>
+<rect x="1096" y="196" width="136" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="1110" y="223" font-size="15" font-weight="600" fill="#ededee">6  Your rules</text>
+<text x="1110" y="245" font-size="12.5" fill="#a1a1a6">Always notify</text>
+<text x="1110" y="263" font-size="12.5" fill="#a1a1a6">Quiet hours</text>
+<text x="1110" y="281" font-size="12.5" fill="#a1a1a6">Sensitivity</text>
+<path d="M412 255H435" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M576 255H599" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M740 255H763" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M904 255H927" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1068 255H1091" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M214 242H271" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M214 370H232Q244 370 244 358V344Q244 334 256 334H410Q422 334 422 322V292Q422 282 432 282H435" fill="none" stroke="#a1a1a6" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<rect x="720" y="24" width="232" height="84" rx="10" fill="#1b1b1e" stroke="#6a6a70"/>
+<text x="734" y="51" font-size="15" font-weight="600" fill="#ededee">LLM provider</text>
+<text x="734" y="73" font-size="12.5" fill="#a1a1a6">Gemini or OpenAI, else offline rules</text>
+<path d="M806 196V113" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M866 108V191" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="796" y="184" font-size="12.5" fill="#a1a1a6" text-anchor="end">Redacted context</text>
+<text x="876" y="184" font-size="12.5" fill="#a1a1a6" text-anchor="start">Structured answer</text>
+<path d="M672 314V342Q672 354 684 354H988Q1000 354 1000 342V319" fill="none" stroke="#f27b7e" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#r)"/>
+<text x="836" y="372" font-size="12.5" fill="#f27b7e" text-anchor="middle">Scam or injection: the LLM is skipped</text>
+<rect x="440" y="436" width="136" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="454" y="463" font-size="15" font-weight="600" fill="#ededee">Knowledge</text>
+<text x="454" y="485" font-size="12.5" fill="#a1a1a6">Profiles, groups</text>
+<text x="454" y="503" font-size="12.5" fill="#a1a1a6">Businesses</text>
+<text x="454" y="521" font-size="12.5" fill="#a1a1a6">Message history</text>
+<path d="M508 436V319" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="620" y="436" width="196" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="634" y="463" font-size="15" font-weight="600" fill="#ededee">Feedback</text>
+<text x="634" y="485" font-size="12.5" fill="#a1a1a6">Retrains the classifier</text>
+<text x="634" y="503" font-size="12.5" fill="#a1a1a6">Adds rules for the LLM</text>
+<text x="634" y="521" font-size="12.5" fill="#a1a1a6">Updates sender lists</text>
+<rect x="860" y="436" width="164" height="118" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="874" y="463" font-size="15" font-weight="600" fill="#ededee">SQLite</text>
+<text x="874" y="485" font-size="12.5" fill="#a1a1a6">Decisions</text>
+<text x="874" y="503" font-size="12.5" fill="#a1a1a6">Preferences</text>
+<text x="874" y="521" font-size="12.5" fill="#a1a1a6">Corrections</text>
+<rect x="1068" y="436" width="164" height="118" rx="10" fill="#1b1b1e" stroke="#f2b33d"/>
+<text x="1082" y="463" font-size="15" font-weight="600" fill="#ededee">Result</text>
+<text x="1082" y="485" font-size="15" fill="#f2b33d" text-anchor="start">Notify</text>
+<text x="1082" y="506" font-size="15" fill="#ededee" text-anchor="start">Digest</text>
+<text x="1082" y="527" font-size="15" fill="#8b8b91" text-anchor="start">Mute</text>
+<path d="M1164 314V431" fill="none" stroke="#f2b33d" stroke-width="1.5" marker-end="url(#y)"/>
+<path d="M1068 495H1029" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M860 495H821" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M640 436V319" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="650" y="418" font-size="12.5" fill="#a1a1a6" text-anchor="start">Your corrections</text>
+<path d="M1150 554V664H1029" fill="none" stroke="#a1a1a6" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="776" y="640" width="248" height="58" rx="10" fill="#1b1b1e" stroke="#3a3a3f"/>
+<text x="790" y="667" font-size="15" font-weight="600" fill="#ededee">Dashboard</text>
+<text x="884" y="667" font-size="12.5" fill="#a1a1a6" text-anchor="start">live over WebSocket</text>
+</svg>

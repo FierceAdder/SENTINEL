@@ -1,220 +1,276 @@
-# SENTINEL — Message Notification Router for WhatsApp
+# Sentinel
 
-**HackerRank Orchestrate Submission (August 2026)**
+[![CI](https://github.com/FierceAdder/SENTINEL/actions/workflows/ci.yml/badge.svg)](https://github.com/FierceAdder/SENTINEL/actions/workflows/ci.yml)
+![Python 3.11 and 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688)
 
-SENTINEL is a privacy-first, self-aware, self-improving AI system designed for personalized WhatsApp notification routing. For every incoming message, SENTINEL decides whether to **`notify`** (interrupt user now), **`digest`** (batch for summary later), or **`mute`** (suppress noise, spam, or scams).
+Sentinel reads each WhatsApp message before it reaches you and decides what to do with it: **notify** you now, hold it for a **digest**, or **mute** it. Every decision comes with a reason, and you can correct it.
 
----
+Built for HackerRank Orchestrate, August 2026.
 
-## 🌟 Key Architecture & Differentiators
+![Sentinel landing page, with messages streaming through a gate and splitting into notify, digest and mute](docs/images/landing.webp)
 
-1. **🔒 Three-Tier Privacy Architecture (PRISM Layer)**:
-   - **Tier 1 (Local Extraction)**: Images are processed via local **Tesseract OCR**, and voice notes via local **faster-whisper** ASR. Raw media **never leaves the user's machine**.
-   - **Tier 2 (PRISM Redaction)**: Phone numbers, emails, OTP digits, Aadhaar/PAN numbers, bank accounts, and monetary amounts are redacted into semantic tokens (`[PHONE_1]`, `[OTP_CODE]`, `[AMOUNT]`) locally.
-   - **Tier 3 (Headroom Compression)**: Structured context packets are compressed by 60–95% using **Headroom** token compression before sending to the LLM.
+**Contents:** [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Configuration](#configuration) · [API](#api) · [Evaluation](#evaluation) · [Project layout](#project-layout) · [Limitations](#limitations)
 
-2. **🛡️ ML-Powered Hybrid Guardrails**:
-   - **L1 (Hybrid ML Classifier)**: A lightweight, in-memory TF-IDF + LogisticRegression model trained on 100 domain-specific examples. Intercepts prompt injections and Hinglish/English phishing attacks in <10ms with zero external dependencies.
-   - **L2 (Prompt Injection Regex)**: Secondary fallback for developer-mode overrides.
-   - **L3 (Scam Regex)**: Secondary fallback for OTP and account-blocking threats.
-   - **L4 (Safety Override)**: Introspection pass forces `mute` on any message classified as scam/spam.
-   - **L5 (Anti-Hallucination Validator)**: Verifies all evidence message IDs exist in `message_history.csv`.
+## Features
 
-3. **🧠 Self-Awareness & Self-Improvement**:
-   - **Self-Calibration Pass**: Evaluates ground-truth sample messages to derive natural language meta-rules.
-   - **Decision Journal & Introspection**: Logs reasoning and cross-checks decisions for consistency across senders and conversation types.
-   - **Instructor Pydantic Validation**: Guarantees type-safe, contract-compliant structured JSON outputs.
+- **Personal routing.** Decisions use the sender, the conversation, your past behaviour and your own rules, not only the text.
+- **Scam and prompt injection checks.** A small local classifier, text patterns and a domain list catch threats in English and Hinglish before any LLM is called.
+- **Redaction before the LLM.** Phone numbers, emails, one-time passwords, Aadhaar and PAN numbers, and amounts in rupees are replaced with tokens such as `[PHONE_1]`.
+- **Images and voice notes.** Tesseract reads text in images and faster-whisper transcribes audio, both on your own machine.
+- **Your rules win.** Always-notify senders, muted senders, quiet hours and a sensitivity setting are applied around the model's answer. None of them can let a detected scam through.
+- **Learns from corrections.** A correction can retrain the classifier and add guidance for the LLM. Correct the same sender twice and they join your notify or mute list.
+- **Live dashboard.** Decisions arrive over a WebSocket, with search, a digest, a simulator and analytics.
 
-4. **🔄 Swappable Provider Abstraction**:
-   - Easily swap between Google Gemini, OpenAI, Anthropic, or an offline rule-based fallback by changing a single config variable.
+## Screenshots
 
----
+The messages shown are fictional.
 
-## 🏗️ Backend Architecture & Flow
+**Dashboard:** every decision, its reason, and the message before and after redaction.
 
-### System Architecture
+![Dashboard listing routed messages beside the details of one decision](docs/images/dashboard.webp)
+
+**Message walkthrough:** follow example messages through each stage at `/how-it-works`.
+
+![Walkthrough showing a scam message stopped at the safety check](docs/images/walkthrough.webp)
+
+| Scam Shield | Analytics | Preferences |
+|---|---|---|
+| ![Scam Shield listing muted threats](docs/images/scams.webp) | ![Analytics with decision counts and engine status](docs/images/analytics.webp) | ![Preferences for quiet hours and sender lists](docs/images/preferences.webp) |
+
+## Quick start
+
+You need Python 3.11 or 3.12. Tesseract is needed only for images.
+
+```bash
+git clone https://github.com/FierceAdder/SENTINEL.git
+cd SENTINEL
+
+# Optional, for reading images
+brew install tesseract              # macOS
+# sudo apt install tesseract-ocr    # Debian or Ubuntu
+
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r code/requirements.txt
+
+cp code/.env.example code/.env      # then set GEMINI_API_KEY
+python code/main.py --serve --host 127.0.0.1
+```
+
+| Page | Address |
+|---|---|
+| Landing page | http://localhost:8000 |
+| Message walkthrough | http://localhost:8000/how-it-works |
+| Dashboard | http://localhost:8000/dashboard |
+| API reference | http://localhost:8000/docs |
+
+To look around without an API key, set `LLM_PROVIDER=fallback` in `code/.env`. This uses simple offline rules, which are [much less accurate](#evaluation).
+
+### Docker
+
+```bash
+cp .env.example .env                # then set GEMINI_API_KEY
+docker compose up --build
+```
+
+> [!WARNING]
+> Sentinel has no login, and Docker publishes port 8000 on every network interface. Run it only on a network you trust.
+
+### Batch mode
+
+Routes every message in `dataset/messages.csv`, writes `dataset/output.csv` and checks the result against the required format.
+
+```bash
+python code/main.py                   # calibrate, route and write output.csv
+python code/main.py --validate-only   # calibrate on the sample messages only
+```
+
+## How it works
+
+![Architecture: a message passes through a mute list, context, a safety check, an LLM decision, a review and your rules](docs/images/architecture.svg)
+
+### Routing a message
 
 ```mermaid
 flowchart TD
-    subgraph Entry["Entry Points and Transport"]
-        CLI["CLI Batch Runner (code/main.py)"]
-        HTTP["FastAPI REST API (code/server.py)"]
-        WS["WebSocket Gateway (/ws/feed)"]
-    end
+    A([Message arrives]) --> B{Sender on your<br/>mute list?}
+    B -- Yes --> MUTE([Mute])
+    B -- No --> C[Redact details, read media,<br/>add sender and history]
+    C --> D{Scam or<br/>injection?}
+    D -- "Yes, LLM skipped" --> MUTE
+    D -- No --> E[LLM picks an action,<br/>type and reason]
+    E --> F[Review: drop made-up evidence,<br/>mute anything typed as a scam,<br/>cap confidence]
+    F --> H[Apply your rules]
+    H --> N([Notify])
+    H --> I([Digest])
+    H --> MUTE
 
-    subgraph Data["Data and Persistence Layer"]
-        CSV["Dataset CSVs and Media (dataset/)"]
-        KS["KnowledgeStore (code/knowledge_builder.py)"]
-        CACHE["Media Cache (code/.cache/)"]
-        DB["StorageEngine SQLite WAL (code/sentinel.db)"]
-    end
-
-    subgraph Context["Multimodal Context and Privacy Layer"]
-        MP["MediaProcessor: Tesseract OCR and faster-whisper ASR (code/media_processor.py)"]
-        PRISM["PRISM Local PII Redactor (code/prism.py)"]
-        LANG["Language Detector (code/language.py)"]
-        CB["ContextBuilder and Headroom Compression (code/context_builder.py)"]
-    end
-
-    subgraph Intelligence["Guardrails and LLM Routing Core"]
-        GR["GuardrailsEngine: L1/L2 TF-IDF + LogReg + Regex and L5 Check (code/guardrails.py)"]
-        RT["RouterEngine and Decision Journal (code/router.py)"]
-        PROV["LLMProvider via Instructor: Gemini, OpenAI, Anthropic, Fallback (code/providers.py)"]
-        CAL["SelfCalibrator: Static and Error-Derived WeightedRules (code/calibrator.py)"]
-    end
-
-    subgraph Post["Post-Processing and Active Learning"]
-        INTRO["DecisionIntrospector (code/introspector.py)"]
-        CONF["ConfidenceCalibrator (code/confidence.py)"]
-        FB["FeedbackEngine: Online Retraining and Rule/Pref Adaptation (code/feedback.py)"]
-    end
-
-    CSV --> KS
-    CSV --> MP
-    MP <--> CACHE
-    MP --> PRISM
-    PRISM --> CB
-    LANG --> CB
-    KS --> CB
-
-    CLI --> CB
-    CLI --> RT
-    CLI --> CAL
-    CAL --> RT
-
-    HTTP --> CB
-    HTTP --> RT
-    CB --> RT
-    RT --> GR
-    GR -->|"Not intercepted"| PROV
-    PROV -->|"RoutingDecision"| RT
-    RT -->|"L5 evidence check"| GR
-
-    RT --> INTRO
-    INTRO --> CONF
-    CONF -->|"Batch mode"| CLI
-    CONF -->|"Server mode"| HTTP
-
-    HTTP <--> DB
-    HTTP --> WS
-    HTTP -->|"POST /api/feedback"| FB
-    FB --> DB
-    FB -->|"Retrain TF-IDF + LogReg"| GR
-    FB -->|"Update dynamic WeightedRules"| RT
+    classDef notify fill:#f2b33d,stroke:#b9821c,color:#141415
+    classDef digest fill:#d5d5d8,stroke:#8b8b91,color:#141415
+    classDef mute fill:#4b4b50,stroke:#77777d,color:#ffffff
+    class N notify
+    class I digest
+    class MUTE mute
 ```
 
-### Real-Time Routing & Feedback Flow
+Your rules are checked in order, and the first one that applies wins:
+
+| Rule | Effect |
+|---|---|
+| Always-notify sender | Notifies, unless the message is a scam |
+| Quiet hours | Moves notifications to the digest, unless they are urgent |
+| Strict sensitivity | Same as quiet hours, all day |
+| Relaxed sensitivity | Outside quiet hours, personal messages notify instead of waiting in the digest |
+
+### A request from start to finish
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as "Client / Webhook / Dashboard"
-    participant API as "FastAPI Server (code/server.py)"
-    participant DB as "SQLite StorageEngine (code/store.py)"
-    participant Ctx as "ContextBuilder + Media + PRISM"
-    participant GR as "GuardrailsEngine (L1/L2/L5)"
-    participant Router as "RouterEngine + LLMProvider"
-    participant Post as "Introspector + ConfidenceCalibrator"
-    participant FB as "FeedbackEngine (code/feedback.py)"
-    participant WS as "WebSocket Feed (/ws/feed)"
+    actor Client as Dashboard or client
+    participant API as FastAPI server
+    participant Local as Redaction and safety check
+    participant LLM as LLM provider
+    participant DB as SQLite
 
-    Client->>API: POST /api/route (SingleRouteRequest)
-    API->>DB: get_preferences(user_id)
-    alt Sender in muted_senders
-        API->>DB: save_decision(mute, USER_PREFERENCE_MUTE)
-        API->>WS: broadcast(new_decision)
-        API-->>Client: Return mute decision JSON
-    else Continue full pipeline
-        API->>Ctx: build_context(msg) and format_prompt(packet)
-        Ctx-->>API: Sanitized context + compressed prompt + language
-        API->>Router: route_message(msg, prompt_str, language)
-        Router->>GR: check_l1_l2(raw_text, sender_id, conv_type, language)
-        alt L1/L2 triggered (injection, scam, phishing)
-            GR-->>Router: Forced mute/scam + validate_l5_evidence
-        else Benign pre-screen
-            Router->>Router: Inject WeightedRules into system prompt
-            Router->>Router: provider.generate_structured -> RoutingDecision
-            Router->>GR: validate_l5_evidence(evidence_message_ids)
-        end
-        Router-->>API: Raw RoutingDecision
-        API->>Post: introspect -> calibrate_decisions
-        Post-->>API: Calibrated decision (notify/digest/mute)
-        Note over API: Apply VIP override (force notify unless scam) or DND schedule (notify -> digest unless scam/urgent)
-        API->>DB: save_decision(decision_dict)
-        API->>WS: broadcast(new_decision)
-        API-->>Client: Return final decision JSON
+    Client->>API: POST /api/route
+    API->>DB: Load preferences
+    API->>Local: Message text and media
+    Local-->>API: Redacted context and verdict
+    opt No threat found
+        API->>LLM: Redacted context and routing rules
+        LLM-->>API: Structured decision
     end
-
-    Client->>API: POST /api/feedback (message_id, corrected_action)
-    API->>FB: process_feedback(payload)
-    FB->>DB: get_decision and save_feedback
-    FB->>GR: add_example_and_retrain(raw_text, label, weight=4)
-    FB->>Router: Update dynamic WeightedRules
-    FB->>DB: Auto-promote VIP or mute sender after >= 2 overrides
-    FB-->>API: Retrain status and model_iteration
-    API->>WS: broadcast(feedback_received)
-    API-->>Client: Return feedback result JSON
+    Note over API: Review, then apply your rules
+    API->>DB: Save decision
+    API-->>Client: Broadcast on /ws/feed
+    API-->>Client: Decision as JSON
 ```
 
----
+### Learning from corrections
 
-## 🚀 Setup & Execution Instructions
+```mermaid
+flowchart LR
+    U([You correct a decision]) --> DB[(Saved to SQLite)]
+    DB --> Q{What changed?}
+    Q -- "Missed threat or<br/>wrongly muted" --> C[Retrain the<br/>local classifier]
+    Q -- "Any correction" --> R[Add guidance to<br/>the LLM prompt]
+    Q -- "Same sender,<br/>second time" --> P[Add sender to your<br/>notify or mute list]
+    C --> N([Next message])
+    R --> N
+    P --> N
+```
 
-### Prerequisites
-- Python 3.10+
-- `tesseract` (for image OCR): `brew install tesseract` (macOS) or `sudo apt install tesseract-ocr` (Linux)
+Sender lists are stored permanently. Classifier training and prompt guidance last until the server restarts.
 
-### 1. Installation
+### What leaves your machine
+
+| Data | Sent to the LLM provider? |
+|---|---|
+| Original message text | No. It is used by the local safety check and stored in your SQLite database |
+| Images and audio files | No. Only the text read from them, after redaction |
+| Redacted message text | Yes, unless the safety check or your mute list settled it first |
+| Context | Yes: user ID, group and business names, activity counts and earlier message IDs |
+
+Redaction relies on patterns, so names, street addresses and unusual formats are not removed.
+
+## Configuration
+
+Settings are read from `.env` or `code/.env`. Values in `code/.env` take priority.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LLM_PROVIDER` | `gemini` | `gemini`, `openai` or `fallback` (offline rules) |
+| `GEMINI_API_KEY` | none | Needed for Gemini |
+| `OPENAI_API_KEY` | none | Needed for OpenAI, which always uses `gpt-4o` |
+| `LLM_MODEL` | `gemini-3.1-flash-lite` | Gemini model |
+| `RATE_LIMIT_DELAY` | `1.5` | Seconds to wait before each Gemini call. Use `0` on a paid plan |
+
+If the key is missing or the provider fails, Sentinel uses the offline rules.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/route` | Route one message |
+| `POST` | `/api/route/batch` | Route several messages |
+| `GET` | `/api/history` | Past decisions |
+| `GET` | `/api/digest` | Unread digest |
+| `POST` | `/api/digest/read` | Mark digest messages as read |
+| `GET` | `/api/stats` | Counts and timings |
+| `GET`, `PUT` | `/api/preferences` | Read or change your rules |
+| `POST` | `/api/feedback` | Correct a decision |
+| `GET` | `/api/health` | Component status |
+| `WS` | `/ws/feed` | Live decisions |
+
 ```bash
-# Set up virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
-
-# Install dependencies
-pip install -r code/requirements.txt
+curl -X POST http://localhost:8000/api/route \
+  -H "Content-Type: application/json" \
+  -d '{"sender_name": "SBI Alerts", "message_text": "Your account will be blocked today. Share your OTP to complete KYC."}'
 ```
 
-### 2. Configure Environment (Optional for API Calls)
+Selected fields from the response:
+
+```json
+{
+  "action": "mute",
+  "message_type": "scam",
+  "reason": "ML Classifier identified high probability scam or phishing indicators.",
+  "confidence": 0.87,
+  "guardrail_layer": "L2_ML_SCAM"
+}
+```
+
+## Evaluation
+
+`dataset/sample_messages.csv` holds 30 labelled messages. The evaluation suite reports accuracy, precision, recall, F1, calibration error and latency.
+
 ```bash
-cp code/.env.example code/.env
-# Edit code/.env and set GEMINI_API_KEY=your_key_here
+python code/evaluation/main.py                       # score the configured provider
+python code/evaluation/main.py --markdown report.md  # also save a report
+python code/crossval_test.py                         # 5-fold cross-validation
+pytest                                               # unit and API tests
 ```
 
-### 3. Run Pipeline
-```bash
-# Run full SENTINEL pipeline (Calibration -> Main Routing -> Introspection -> Calibration -> Output)
-python3 code/main.py
+| Setup | Correct on the 30 sample messages |
+|---|---|
+| Gemini, hackathon submission run | 30 of 30, as reported at submission |
+| Offline rules | 10 of 30 |
 
-# Validation mode (runs self-calibration on sample messages without writing output.csv)
-python3 code/main.py --validate-only
-```
+Read the Gemini figure with care: batch mode calibrates on those same 30 messages, so it isn't an independent test. Cross-validation calibrates and tests on different messages, which gives a fairer estimate.
 
----
+The submitted `dataset/output.csv` covers all 110 input messages and passes the format checks. CI runs the tests on Python 3.11 and 3.12 and builds the Docker image.
 
-## 🌐 Production Deployment Architecture (For Judges)
-
-While this hackathon deliverable runs as a terminal-based batch processing system reading `dataset/messages.csv`, in a production WhatsApp environment SENTINEL is designed to run **server-side** behind the **WhatsApp Business API Webhook Gateway**:
+## Project layout
 
 ```text
-┌────────────────┐     ┌───────────────────────┐     ┌──────────────────────┐
-│  WhatsApp App  │ ──► │ WhatsApp Business API │ ──► │ SENTINEL Server      │
-│  (Mobile User) │ ◄── │ (Webhook Event)       │ ◄── │ (PRISM + LLM Router) │
-└────────────────┘     └───────────────────────┘     └──────────────────────┘
+code/
+  main.py               Command line entry point: batch run or server
+  server.py             REST API, WebSocket feed and your rules
+  context_builder.py    Builds the redacted context for each message
+  prism.py              Redaction of personal details
+  media_processor.py    Image text and voice transcription
+  language.py           English, Hindi and Hinglish detection
+  knowledge_builder.py  Loads profiles, groups, businesses and history
+  guardrails.py         Scam and injection checks, evidence validation
+  router.py             Prompt and decision handling
+  providers.py          Gemini, OpenAI and offline rules
+  introspector.py       Fixes contradictory decisions
+  confidence.py         Keeps confidence within set ranges
+  calibrator.py         Turns sample errors into prompt rules
+  feedback.py           Learns from corrections
+  store.py              SQLite storage
+  evaluation/           Metrics and reports
+  static/               Landing page, walkthrough and dashboard
+dataset/                Messages, profiles, history and media
+tests/                  Pytest suite
+docs/images/            Screenshots and architecture diagram
 ```
 
-1. **Incoming Webhook**: The WhatsApp Business API delivers message payloads to the SENTINEL server.
-2. **Local PRISM Redaction**: Server redacts PII before calling LLM endpoints.
-3. **Real-time Routing**: The phone client receives a push directive: `notify` immediately, route to `digest` tray, or `mute`.
+## Limitations
 
----
-
-## 📄 Output Schema Compliance
-
-SENTINEL generates `dataset/output.csv` with the exact required columns:
-```text
-message_id,action,message_type,reason,confidence,evidence_message_ids
-```
-**Results:**
-- **100% Contract Verification**: Zero missing values, actions strictly ∈ {notify, digest, mute}, valid evidence IDs.
-- **100% (30/30) Accuracy** on the sample ground truth evaluation dataset.
-- **100% LLM Success Rate** on all 110 real predictions (0 fallbacks).
+- **No login.** Anyone who can reach the server can read and change everything.
+- **Not connected to WhatsApp.** Messages come from the API, the simulator or a CSV file. Live use would need a WhatsApp Business webhook that calls `/api/route`.
+- **Weak offline rules.** They mute many ordinary messages, including some urgent ones.
+- **Small training set.** The safety classifier starts from 95 examples and can miss new kinds of scam.
