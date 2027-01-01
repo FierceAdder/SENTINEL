@@ -1,13 +1,26 @@
+#
+
 # Sentinel
 
 [![CI](https://github.com/FierceAdder/SENTINEL/actions/workflows/ci.yml/badge.svg)](https://github.com/FierceAdder/SENTINEL/actions/workflows/ci.yml)
 ![Python 3.11 and 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688)
 
-Sentinel reads each WhatsApp message before it reaches you and decides what to do with it: **notify** you now, hold it for a **digest**, or **mute** it. Every decision comes with a reason, and you can correct it.
+Your phone treats every message the same. Sentinel reads each one first and decides how much of your attention it deserves:
 
+| Decision | What happens | Example |
+|---|---|---|
+| **Notify** | It reaches you now | "The server room is flooding." |
+| **Digest** | It waits until you're ready to read | "Are you free this weekend?" |
+| **Mute** | It's kept on record, but never interrupts you | "Send your 6-digit OTP to verify immediately." |
 
-![Sentinel landing page, with messages streaming through a gate and splitting into notify, digest and mute](docs/images/landing.webp)
+Every decision comes with a reason, and you can correct it.
+
+[![Demo: seven messages arrive, Sentinel picks the one that matters, explains why, and mutes a message that tries to give it orders](docs/images/demo.gif)](docs/demo.mp4)
+
+[Watch the 24-second demo with sound](docs/demo.mp4). The messages are fictional and the wait for the model is shortened. Music: Sascha Ende, [ende.app](https://ende.app/en) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+Sentinel is built for WhatsApp messages but isn't connected to WhatsApp yet. You can try it with the built-in simulator, the API or a CSV file.
 
 **Contents:** [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Configuration](#configuration) · [API](#api) · [Evaluation](#evaluation) · [Project layout](#project-layout) · [Limitations](#limitations)
 
@@ -24,6 +37,10 @@ Sentinel reads each WhatsApp message before it reaches you and decides what to d
 ## Screenshots
 
 The messages shown are fictional.
+
+**Landing page:** messages pass through one gate and split into three lanes.
+
+![Sentinel landing page, with messages streaming through a gate and splitting into notify, digest and mute](docs/images/landing.webp)
 
 **Dashboard:** every decision, its reason, and the message before and after redaction.
 
