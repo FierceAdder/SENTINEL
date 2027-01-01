@@ -17,6 +17,9 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 load_dotenv(BASE_DIR / ".env", override=True)
 load_dotenv(BASE_DIR / "code" / ".env", override=True)
 
+# SQLite database (kept out of git)
+DB_PATH = Path(os.getenv("SENTINEL_DB_PATH", BASE_DIR / "code" / "sentinel.db"))
+
 # Files
 MESSAGES_CSV = DATASET_DIR / "messages.csv"
 SAMPLE_MESSAGES_CSV = DATASET_DIR / "sample_messages.csv"
@@ -47,7 +50,6 @@ RATE_LIMIT_DELAY = float(os.getenv("RATE_LIMIT_DELAY", "1.5"))
 PRISM_ENABLED = True
 LOCAL_OCR_ENABLED = True
 LOCAL_ASR_ENABLED = True
-HEADROOM_ENABLED = True
 
 # Intelligence & Pipeline Flags
 ENABLE_LIGHTRAG = True

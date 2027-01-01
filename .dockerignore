@@ -12,3 +12,10 @@ __pycache__
 htmlcov
 .pytest_cache
 AGENTS.md
+
+# Keep keys, local data and macOS files out of the image
+**/.env
+**/*.db
+**/*.db-*
+**/__pycache__
+**/.DS_Store

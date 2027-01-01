@@ -6,7 +6,6 @@
 
 Sentinel reads each WhatsApp message before it reaches you and decides what to do with it: **notify** you now, hold it for a **digest**, or **mute** it. Every decision comes with a reason, and you can correct it.
 
-Built for HackerRank Orchestrate, August 2026.
 
 ![Sentinel landing page, with messages streaming through a gate and splitting into notify, digest and mute](docs/images/landing.webp)
 
@@ -65,7 +64,7 @@ python code/main.py --serve --host 127.0.0.1
 | Dashboard | http://localhost:8000/dashboard |
 | API reference | http://localhost:8000/docs |
 
-To look around without an API key, set `LLM_PROVIDER=fallback` in `code/.env`. This uses simple offline rules, which are [much less accurate](#evaluation).
+To look around without an API key, set `LLM_PROVIDER=fallback` in `code/.env`. This uses simple offline rules, which are [less accurate](#evaluation).
 
 ### Docker
 
@@ -73,6 +72,8 @@ To look around without an API key, set `LLM_PROVIDER=fallback` in `code/.env`. T
 cp .env.example .env                # then set GEMINI_API_KEY
 docker compose up --build
 ```
+
+The database is kept in `data/`, so it survives rebuilds.
 
 > [!WARNING]
 > Sentinel has no login, and Docker publishes port 8000 on every network interface. Run it only on a network you trust.
@@ -186,6 +187,7 @@ Settings are read from `.env` or `code/.env`. Values in `code/.env` take priorit
 | `OPENAI_API_KEY` | none | Needed for OpenAI, which always uses `gpt-4o` |
 | `LLM_MODEL` | `gemini-3.1-flash-lite` | Gemini model |
 | `RATE_LIMIT_DELAY` | `1.5` | Seconds to wait before each Gemini call. Use `0` on a paid plan |
+| `SENTINEL_DB_PATH` | `code/sentinel.db` | Where the SQLite database is stored |
 
 If the key is missing or the provider fails, Sentinel uses the offline rules.
 
@@ -236,9 +238,9 @@ pytest                                               # unit and API tests
 | Setup | Correct on the 30 sample messages |
 |---|---|
 | Gemini, hackathon submission run | 30 of 30, as reported at submission |
-| Offline rules | 10 of 30 |
+| Offline rules | 29 of 30 |
 
-Read the Gemini figure with care: batch mode calibrates on those same 30 messages, so it isn't an independent test. Cross-validation calibrates and tests on different messages, which gives a fairer estimate.
+Read both figures with care. Batch mode calibrates Gemini on those same 30 messages, and the offline rules were written with them in view, so neither is an independent test. For Gemini, cross-validation gives a fairer estimate. For the offline rules, a better guide is the 110 input messages, where they match the submitted Gemini decisions on 81.
 
 The submitted `dataset/output.csv` covers all 110 input messages and passes the format checks. CI runs the tests on Python 3.11 and 3.12 and builds the Docker image.
 
@@ -272,5 +274,5 @@ docs/images/            Screenshots and architecture diagram
 
 - **No login.** Anyone who can reach the server can read and change everything.
 - **Not connected to WhatsApp.** Messages come from the API, the simulator or a CSV file. Live use would need a WhatsApp Business webhook that calls `/api/route`.
-- **Weak offline rules.** They mute many ordinary messages, including some urgent ones.
+- **Simple offline rules.** They match phrases instead of understanding the message, and most often send something to the digest that Gemini would have notified you about.
 - **Small training set.** The safety classifier starts from 95 examples and can miss new kinds of scam.

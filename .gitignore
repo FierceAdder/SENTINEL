@@ -9,6 +9,11 @@ __pycache__/
 .venv/
 venv/
 
+# Local database
+*.db
+*.db-shm
+*.db-wal
+
 # Media cache
 code/.cache/
 
