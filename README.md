@@ -1,13 +1,16 @@
-
-https://github.com/user-attachments/assets/840c3d63-cf72-494e-8b77-9d5d482ce5fd
-
 # Sentinel
 
 [![CI](https://github.com/FierceAdder/SENTINEL/actions/workflows/ci.yml/badge.svg)](https://github.com/FierceAdder/SENTINEL/actions/workflows/ci.yml)
 ![Python 3.11 and 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688)
 
-Your phone treats every message the same. Sentinel reads each one first and decides how much of your attention it deserves:
+Your phone treats every message the same. Sentinel reads each one first and decides how much of your attention it deserves.
+
+https://github.com/user-attachments/assets/840c3d63-cf72-494e-8b77-9d5d482ce5fd
+
+The messages in the video are fictional and the wait for the model is shortened. Music: Sascha Ende, [ende.app](https://ende.app/en) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+Each message gets one of three decisions:
 
 | Decision | What happens | Example |
 |---|---|---|
@@ -16,10 +19,6 @@ Your phone treats every message the same. Sentinel reads each one first and deci
 | **Mute** | It's kept on record, but never interrupts you | "Send your 6-digit OTP to verify immediately." |
 
 Every decision comes with a reason, and you can correct it.
-
-[![Demo: seven messages arrive, Sentinel picks the one that matters, explains why, and mutes a message that tries to give it orders](docs/images/demo.gif)](docs/demo.mp4)
-
-[Watch the 24-second demo with sound](docs/demo.mp4). The messages are fictional and the wait for the model is shortened. Music: Sascha Ende, [ende.app](https://ende.app/en) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 Sentinel is built for WhatsApp messages but isn't connected to WhatsApp yet. You can try it with the built-in simulator, the API or a CSV file.
 
