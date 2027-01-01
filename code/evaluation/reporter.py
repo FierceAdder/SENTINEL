@@ -42,7 +42,7 @@ class EvaluationReporter:
         # 3. Confusion Matrix
         lines.append("  CONFUSION MATRIX (Actual Rows vs Predicted Columns):")
         actions = list(report.action_metrics.keys())
-        header = f"  {'Actual \\ Pred':<14} | " + " | ".join(f"{a.upper():<8}" for a in actions)
+        header = "  Actual \\ Pred  | " + " | ".join(f"{a.upper():<8}" for a in actions)
         lines.append(header)
         lines.append(f"  {'-'*14}-+-" + "-+-".join(f"{'-'*8}" for _ in actions))
         for act in actions:
